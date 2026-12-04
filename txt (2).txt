@@ -3535,9 +3535,7 @@ do
 			local viewport = camera.ViewportSize
 			return Vector2.new(viewport.X / 2, viewport.Y / 2)
 		end
-		local mouse = UIS:GetMouseLocation()
-		local inset = GuiService:GetGuiInset()
-		return mouse - inset
+		return UIS:GetMouseLocation()
 	end
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -3634,10 +3632,27 @@ do
 	local DOUBLE_TAP_TIME = 0.30
 	local renderName = "Psychedelic_Aim_Render"
 	local mouseSupportWarned = false
+	local customCursor = create("Frame", {
+		Name = "CustomCursorDot",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		ZIndex = 999,
+		Visible = false,
+		Parent = Fov.fovRoot.Parent,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.2, Transparency = 0.25 }),
+	})
 	local function updateAim(dt)
 		local time = os.clock()
 		-- disabled: gracefully fade the FOV / reticle out
 		if not Aim.Enabled then
+			customCursor.Visible = false
+			if savedMouseBehavior == nil then
+				UIS.MouseIconEnabled = true
+			end
 			if Fov.ringShown then
 				Fov.ringShown = false
 				tween(Fov.fovVis, 0.35, { Value = 0 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
@@ -3679,6 +3694,18 @@ do
 			center = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
 		end
 		Fov.fovRoot.Position = UDim2.fromOffset(center.X, center.Y)
+		if not holder.Visible then
+			customCursor.Visible = true
+			customCursor.Position = UDim2.fromOffset(center.X, center.Y)
+			if savedMouseBehavior == nil then
+				UIS.MouseIconEnabled = false
+			end
+		else
+			customCursor.Visible = false
+			if savedMouseBehavior == nil then
+				UIS.MouseIconEnabled = true
+			end
+		end
 		-- FOV appear (always visible while enabled)
 		if not Fov.ringShown then
 			Fov.ringShown = true
