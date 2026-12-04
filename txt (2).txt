@@ -812,7 +812,7 @@ do
 	tabFeat = makeTab(130, ASSETS.TabFeatures)
 	tabVis = makeTab(190, ASSETS.TabVisuals)
 	tabEsp = makeTab(250, ASSETS.TabESP)
-	tabAim = makeTab(310, nil, true)
+	tabAim = makeTab(310, "rbxassetid://87711781441835")
 end
 --------------------------------------------------------------------
 -- Content Panel (inside Main)
@@ -4173,12 +4173,33 @@ do
 		end
 		return false
 	end
+	local BODY_PARTS = {
+		Head = true, Torso = true, HumanoidRootPart = true,
+		["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true,
+		UpperTorso = true, LowerTorso = true,
+		LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
+		RightUpperArm = true, RightLowerArm = true, RightHand = true,
+		LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true,
+		RightUpperLeg = true, RightLowerLeg = true, RightFoot = true,
+	}
+	local function scIsTool(inst, char)
+		local parent = inst.Parent
+		while parent and parent ~= char do
+			if parent:IsA("Tool") then return true end
+			parent = parent.Parent
+		end
+		return false
+	end
 	local function scHideDescendant(d)
 		local char = SC.char
 		if not SC.Enabled or not char or not d:IsDescendantOf(char) then return end
 		local existing = SC.hidden[d]
 		if existing then
-			if d[existing.property] ~= existing.hidden then d[existing.property] = existing.hidden end
+			if existing.property == "Parent" then
+				if d.Parent ~= nil then d.Parent = nil end
+			elseif d[existing.property] ~= existing.hidden then
+				d[existing.property] = existing.hidden
+			end
 			return
 		end
 		local property
@@ -4194,10 +4215,23 @@ do
 			d[property] = ""
 			return
 		end
-		-- Layered clothing is rendered through Accessory handles. Hide those
-		-- handles and their decals, but never hide the actual body parts.
-		if (d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Texture")) and scIsAccessory(d, char) then
-			property = d:IsA("BasePart") and "LocalTransparencyModifier" or "Transparency"
+		if d:IsA("SurfaceAppearance") or d:IsA("CharacterMesh") then
+			SC.hidden[d] = { property = "Parent", value = d.Parent, hidden = nil }
+			d.Parent = nil
+			return
+		end
+		if d:IsA("Decal") or d:IsA("Texture") then
+			if not scIsTool(d, char) then
+				SC.hidden[d] = { property = "Transparency", value = d.Transparency, hidden = 1 }
+				d.Transparency = 1
+			end
+			return
+		end
+		if d:IsA("BasePart") and not scIsTool(d, char) and (scIsAccessory(d, char) or not BODY_PARTS[d.Name]) then
+			SC.hidden[d] = { property = "LocalTransparencyModifier", value = d.LocalTransparencyModifier, hidden = 1 }
+			d.LocalTransparencyModifier = 1
+			return
+		end
 			SC.hidden[d] = { property = property, value = d[property], hidden = 1 }
 			d[property] = 1
 		end
