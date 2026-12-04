@@ -3568,24 +3568,6 @@ do
 	bind(workspace.DescendantRemoving, function(d)
 		if d:IsA("Humanoid") and d.Parent and npcSet[d.Parent] then npcSet[d.Parent] = nil end
 	end)
-	task.spawn(function()
-		while aimAlive do
-			task.wait(1)
-			for _, d in ipairs(workspace:GetDescendants()) do
-				if d:IsA("Humanoid") and d.Parent and d.Parent:IsA("Model") and not npcSet[d.Parent] then
-					npcSet[d.Parent] = true
-					table.insert(npcCandidates, d.Parent)
-				end
-			end
-			for i = #npcCandidates, 1, -1 do
-				local m = npcCandidates[i]
-				if not m or not m.Parent then
-					if m then npcSet[m] = nil end
-					table.remove(npcCandidates, i)
-				end
-			end
-		end
-	end)
 	local function screenDistance(point, center)
 		local dx, dy = point.X - center.X, point.Y - center.Y
 		return math.sqrt(dx * dx + dy * dy)
