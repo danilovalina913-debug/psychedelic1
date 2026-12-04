@@ -3654,9 +3654,9 @@ do
 		-- disabled: gracefully fade the FOV / reticle out
 		if not Aim.Enabled then
 			local m = UIS:GetMouseLocation()
-			customCursor.Visible = true
+			if not customCursor.Visible then customCursor.Visible = true end
 			customCursor.Position = UDim2.fromOffset(m.X, m.Y)
-			if savedMouseBehavior == nil then
+			if savedMouseBehavior == nil and UIS.MouseIconEnabled then
 				UIS.MouseIconEnabled = false
 			end
 			if Fov.ringShown then
