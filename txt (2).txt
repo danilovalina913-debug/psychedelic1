@@ -3765,7 +3765,11 @@ do
 				if player then setTarget(player, char, humanoid, part) end
 			end
 			if targetPart then
-				lockMouse()
+				if Aim.AutoAim or Aim.Method == "Camera" then
+					lockMouse()
+				else
+					unlockMouse()
+				end
 				local position = targetPart.Position
 				local prediction = Aim.Prediction / 1000
 				if prediction > 0 then position += targetPart.AssemblyLinearVelocity * prediction end
