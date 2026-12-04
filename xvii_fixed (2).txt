@@ -1910,6 +1910,33 @@ local PARTS = {
 	Nearest = { "Head", "UpperTorso", "Torso", "HumanoidRootPart", "LowerTorso", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg", "Left Arm", "Right Arm", "Left Leg", "Right Leg" },
 }
 
+local npcRegistry = {}
+
+local function registerNpcHumanoid(hum)
+	local model = hum.Parent
+	if model and model:IsA("Model") and model ~= LocalPlayer.Character then
+		npcRegistry[model] = true
+	end
+end
+
+for _, inst in ipairs(Workspace:GetDescendants()) do
+	if inst:IsA("Humanoid") then
+		registerNpcHumanoid(inst)
+	end
+end
+
+connect(Workspace.DescendantAdded, function(inst)
+	if inst:IsA("Humanoid") then
+		registerNpcHumanoid(inst)
+	end
+end)
+
+connect(Workspace.DescendantRemoving, function(inst)
+	if inst:IsA("Humanoid") and inst.Parent then
+		npcRegistry[inst.Parent] = nil
+	end
+end)
+
 local function validPlayer(p)
 	if p == LocalPlayer then return nil end
 	local c = p.Character
@@ -1920,44 +1947,68 @@ local function validPlayer(p)
 	return c, h
 end
 
-local function findTarget(center, radius)
+local function validTarget(obj)
+	if not obj then return nil end
+	if typeof(obj) == "Instance" and obj:IsA("Player") then
+		return validPlayer(obj)
+	end
+	if typeof(obj) == "Instance" and obj:IsA("Model") and obj.Parent and obj ~= LocalPlayer.Character then
+		local h = obj:FindFirstChildOfClass("Humanoid")
+		if h and h.Health > 0 then
+			return obj, h
+		end
+	end
+	return nil
+end
+
+local function findTarget(center, radius, ignoreWalls)
 	local best, bestPart, bestD = nil, nil, radius
 	local mode = Settings["Target Part"] or "Head"
 	local names = PARTS[mode] or PARTS.Head
-	for _, p in ipairs(Players:GetPlayers()) do
-		local c = validPlayer(p)
-		if c then
-			for _, n in ipairs(names) do
-				local part = c:FindFirstChild(n)
-				if part and part:IsA("BasePart") then
-					local v, on = camera:WorldToViewportPoint(part.Position)
-					if on then
-						local d = (Vector2.new(v.X, v.Y) - center).Magnitude
-						if d < bestD and (not Settings["Visible Check"] or isVisible(part, c)) then
-							best, bestPart, bestD = p, part, d
-						end
+	local seenChars = {}
+
+	local function checkCandidate(obj, c)
+		if not c or seenChars[c] then return end
+		seenChars[c] = true
+		for _, n in ipairs(names) do
+			local part = c:FindFirstChild(n)
+			if part and part:IsA("BasePart") then
+				local v, on = camera:WorldToViewportPoint(part.Position)
+				if on then
+					local d = (Vector2.new(v.X, v.Y) - center).Magnitude
+					if d < bestD and (ignoreWalls or not Settings["Visible Check"] or isVisible(part, c)) then
+						best, bestPart, bestD = obj, part, d
 					end
-					if mode ~= "Nearest" then break end
 				end
+				if mode ~= "Nearest" then break end
 			end
+		end
+	end
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		checkCandidate(p, validPlayer(p))
+	end
+	for model in pairs(npcRegistry) do
+		if not model.Parent then
+			npcRegistry[model] = nil
+		elseif not Players:GetPlayerFromCharacter(model) then
+			checkCandidate(model, validTarget(model))
 		end
 	end
 	return best, bestPart
 end
 
 local active, toggled, wasDown = false, false, false
+local lastAimPress, wallMode = 0, false
+local DOUBLE_TAP_TIME = 0.30
 local target, tpart, lastTargetP, lastLocked = nil, nil, nil, false
 local curR, lastTickR = Settings["FOV Radius"] or 150, -1
 local ringShown, reticleShown, reticlePos = false, false, nil
 
-local function stillValid(center, radius)
+local function stillValid()
 	if not target or not tpart or not tpart.Parent then return false end
-	local c = validPlayer(target)
+	local c = validTarget(target)
 	if not c or not tpart:IsDescendantOf(c) then return false end
-	local v, on = camera:WorldToViewportPoint(tpart.Position)
-	if not on then return false end
-	if (Vector2.new(v.X, v.Y) - center).Magnitude > radius * 1.5 then return false end
-	if Settings["Visible Check"] and not isVisible(tpart, c) then return false end
 	return true
 end
 
@@ -2009,16 +2060,26 @@ RunService:BindToRenderStep("xvii_aim", Enum.RenderPriority.Camera.Value + 1, fu
 	if nowActive ~= active then
 		active = nowActive
 		tw(engage, active and .35 or .5, { Value = active and 1 or 0 }, active and B or Q)
-		if active and ringShown then ping(curR * fovVis.Value, center, ringStroke.Color) end
-		if not active then
+		if active then
+			local now = os.clock()
+			if (now - lastAimPress) <= DOUBLE_TAP_TIME then
+				wallMode = true
+				lastAimPress = 0
+			else
+				wallMode = false
+				lastAimPress = now
+			end
+			if ringShown then ping(curR * fovVis.Value, center, ringStroke.Color) end
+		else
+			wallMode = false
 			target, tpart = nil, nil
 			unlockMouse()
 		end
 	end
 
 	if active then
-		if not (Settings["Sticky Target"] and stillValid(center, radius)) then
-			target, tpart = findTarget(center, radius)
+		if not stillValid() then
+			target, tpart = findTarget(center, radius, wallMode)
 		end
 	end
 
