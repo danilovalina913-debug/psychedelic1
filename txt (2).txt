@@ -4232,13 +4232,10 @@ do
 			d.LocalTransparencyModifier = 1
 			return
 		end
-			SC.hidden[d] = { property = property, value = d[property], hidden = 1 }
-			d[property] = 1
-		end
 	end
 	local function scRestoreClothes()
 		for instance, state in pairs(SC.hidden) do
-			if instance.Parent then
+			if state.property == "Parent" or instance.Parent then
 				pcall(function() instance[state.property] = state.value end)
 			end
 		end
