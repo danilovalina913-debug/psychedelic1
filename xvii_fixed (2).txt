@@ -2072,7 +2072,6 @@ RunService:BindToRenderStep("xvii_aim", Enum.RenderPriority.Camera.Value + 1, fu
 			if ringShown then ping(curR * fovVis.Value, center, ringStroke.Color) end
 		else
 			wallMode = false
-			hadTarget = false
 			target, tpart = nil, nil
 			unlockMouse()
 		end
@@ -2082,13 +2081,12 @@ RunService:BindToRenderStep("xvii_aim", Enum.RenderPriority.Camera.Value + 1, fu
 		if target then
 			if not stillValid() then
 				target, tpart = nil, nil
+				wallMode = false
 				unlockMouse()
 			end
-		elseif not hadTarget then
+		end
+		if not target then
 			target, tpart = findTarget(center, radius, wallMode)
-			if target then
-				hadTarget = true
-			end
 		end
 	end
 
