@@ -1372,6 +1372,7 @@ do
 	Toggle(p, "Visible Check", true, "Ignore targets behind walls")
 	Toggle(p, "Team Check", false, "Ignore teammates")
 	Toggle(p, "Sticky Target", true, "Keep the lock until target dies / leaves FOV")
+	Toggle(p, "Lock Mouse", true, "Ignore mouse input while aiming")
 	Section(p, "FOV")
 	Toggle(p, "Draw FOV Circle", true)
 	Toggle(p, "FOV Ticks", true, "Rotating tick ring around the circle")
@@ -1960,6 +1961,32 @@ local function stillValid(center, radius)
 	return true
 end
 
+local savedMouseBehavior = nil
+local savedCursorIcon = true
+local savedMouseDelta = 1
+
+local function lockMouse()
+	if savedMouseBehavior == nil then
+		savedMouseBehavior = UserInputService.MouseBehavior
+		savedCursorIcon = UserInputService.MouseIconEnabled
+		savedMouseDelta = UserInputService.MouseDeltaSensitivity
+	end
+	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	UserInputService.MouseIconEnabled = false
+	UserInputService.MouseDeltaSensitivity = 0
+end
+
+local function unlockMouse()
+	if savedMouseBehavior == nil then return end
+	UserInputService.MouseBehavior = savedMouseBehavior
+	UserInputService.MouseIconEnabled = savedCursorIcon
+	UserInputService.MouseDeltaSensitivity = savedMouseDelta
+	savedMouseBehavior = nil
+end
+
+connect(UserInputService.WindowFocusReleased, unlockMouse)
+connect(Players.LocalPlayer.CharacterRemoving, unlockMouse)
+
 RunService:BindToRenderStep("xvii_aim", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	camera = Workspace.CurrentCamera
 	if not camera then return end
@@ -1983,10 +2010,18 @@ RunService:BindToRenderStep("xvii_aim", Enum.RenderPriority.Camera.Value + 1, fu
 		active = nowActive
 		tw(engage, active and .35 or .5, { Value = active and 1 or 0 }, active and B or Q)
 		if active and ringShown then ping(curR * fovVis.Value, center, ringStroke.Color) end
-		if not active then target, tpart = nil, nil end
+		if not active then
+			target, tpart = nil, nil
+			unlockMouse()
+		end
 	end
 
 	if active then
+		if Settings["Lock Mouse"] then
+			lockMouse()
+		else
+			unlockMouse()
+		end
 		if not (Settings["Sticky Target"] and stillValid(center, radius)) then
 			target, tpart = findTarget(center, radius)
 		end
@@ -2641,6 +2676,7 @@ env.XVII_UNLOAD = function()
 	pcall(function() tw(blur, .3, { Size = 0 }) end)
 	task.delay(.35, function() pcall(function() blur:Destroy() end) end)
 	alive = false
+	pcall(unlockMouse)
 	pcall(function() RunService:UnbindFromRenderStep("xvii_aim") end)
 	pcall(function() RunService:UnbindFromRenderStep("xvii_esp") end)
 	pcall(function() hlFolder:Destroy() end)
