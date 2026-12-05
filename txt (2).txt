@@ -2388,6 +2388,171 @@ do
 			if not v then noclipRestore() end
 		end,
 	})
+
+	----------------------------------------------------------------
+	-- CLICK TP (Alt + LMB)
+	----------------------------------------------------------------
+	local ClickTP = { Enabled = false }
+	local clickTpParams = RaycastParams.new()
+	clickTpParams.FilterType = Enum.RaycastFilterType.Exclude
+	bind(UIS.InputBegan, function(input, gp)
+		if gp or not ClickTP.Enabled then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			local altHeld = UIS:IsKeyDown(Enum.KeyCode.LeftAlt) or UIS:IsKeyDown(Enum.KeyCode.RightAlt)
+			if not altHeld then return end
+			local cam = workspace.CurrentCamera
+			local char = LocalPlayer.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if not cam or not hrp then return end
+			local m = UIS:GetMouseLocation()
+			local ray = cam:ViewportPointToRay(m.X, m.Y)
+			clickTpParams.FilterDescendantsInstances = { char }
+			local res = workspace:Raycast(ray.Origin, ray.Direction * 2500, clickTpParams)
+			if res then
+				hrp.CFrame = CFrame.new(res.Position + Vector3.new(0, 3.2, 0))
+				hrp.AssemblyLinearVelocity = Vector3.zero
+			end
+		end
+	end)
+	createFeature({
+		name = "Click TP",
+		desc = "Hold Alt + LMB to teleport",
+		y = NOCLIP_Y + (CARD_H + 14),
+		offImg = ASSETS.FlyOff,
+		onImg = ASSETS.FlyOn,
+		floatPos = UDim2.new(0, 228, 1, -84),
+		onToggle = function(v)
+			ClickTP.Enabled = v
+		end,
+	})
+
+	----------------------------------------------------------------
+	-- FREECAM + WAYPOINT TP (T = Mark, G = TP to Mark)
+	----------------------------------------------------------------
+	local Freecam = { Enabled = false, Speed = 60, Yaw = 0, Pitch = 0, Pos = Vector3.zero, Marker = nil, MarkerPart = nil }
+	local savedCamType = nil
+	local savedAnchored = false
+
+	local function fcClearMarker()
+		if Freecam.MarkerPart then
+			pcall(function() Freecam.MarkerPart:Destroy() end)
+			Freecam.MarkerPart = nil
+		end
+		Freecam.Marker = nil
+	end
+
+	local function fcStop()
+		Freecam.Enabled = false
+		local cam = workspace.CurrentCamera
+		if cam and savedCamType then
+			cam.CameraType = savedCamType
+			savedCamType = nil
+		end
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then hrp.Anchored = savedAnchored end
+		UIS.MouseBehavior = Enum.MouseBehavior.Default
+	end
+
+	local function fcStart()
+		local cam = workspace.CurrentCamera
+		if not cam then return end
+		Freecam.Enabled = true
+		savedCamType = cam.CameraType
+		cam.CameraType = Enum.CameraType.Scriptable
+		local cf = cam.CFrame
+		Freecam.Pos = cf.Position
+		local rx, ry, _ = cf:ToEulerAnglesYXZ()
+		Freecam.Pitch = rx
+		Freecam.Yaw = ry
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			savedAnchored = hrp.Anchored
+			hrp.Anchored = true
+		end
+	end
+
+	bind(UIS.InputBegan, function(input, gp)
+		if gp or not Freecam.Enabled then return end
+		if input.KeyCode == Enum.KeyCode.T then
+			local cam = workspace.CurrentCamera
+			if not cam then return end
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			if LocalPlayer.Character then params.FilterDescendantsInstances = { LocalPlayer.Character } end
+			local res = workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * 1500, params)
+			local pos = res and (res.Position + Vector3.new(0, 3, 0)) or cam.CFrame.Position
+			fcClearMarker()
+			Freecam.Marker = pos
+			local p = Instance.new("Part")
+			p.Name = "psy_FreecamMarker"
+			p.Shape = Enum.PartType.Ball
+			p.Size = Vector3.new(1.6, 1.6, 1.6)
+			p.Color = Color3.fromRGB(90, 210, 255)
+			p.Material = Enum.Material.Neon
+			p.Anchored = true
+			p.CanCollide = false
+			p.Position = pos
+			p.Parent = workspace
+			Freecam.MarkerPart = p
+			notify("Freecam: Marker placed (press G to TP)")
+		elseif input.KeyCode == Enum.KeyCode.G then
+			local char = LocalPlayer.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				local targetPos = Freecam.Marker or Freecam.Pos
+				hrp.Anchored = false
+				hrp.CFrame = CFrame.new(targetPos)
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				if Freecam.Enabled then hrp.Anchored = true end
+				notify("Freecam: Teleported")
+			end
+		end
+	end)
+
+	bind(RunService.RenderStepped, function(dt)
+		if not Freecam.Enabled then return end
+		local cam = workspace.CurrentCamera
+		if not cam then return end
+		if UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+			UIS.MouseBehavior = Enum.MouseBehavior.LockCenter
+			local delta = UIS:GetMouseDelta()
+			Freecam.Yaw -= delta.X * 0.003
+			Freecam.Pitch = math.clamp(Freecam.Pitch - delta.Y * 0.003, -math.rad(89), math.rad(89))
+		else
+			UIS.MouseBehavior = Enum.MouseBehavior.Default
+		end
+		local rot = CFrame.fromEulerAnglesYXZ(Freecam.Pitch, Freecam.Yaw, 0)
+		local move = Vector3.zero
+		if UIS:IsKeyDown(Enum.KeyCode.W) then move += rot.LookVector end
+		if UIS:IsKeyDown(Enum.KeyCode.S) then move -= rot.LookVector end
+		if UIS:IsKeyDown(Enum.KeyCode.D) then move += rot.RightVector end
+		if UIS:IsKeyDown(Enum.KeyCode.A) then move -= rot.RightVector end
+		if UIS:IsKeyDown(Enum.KeyCode.Space) or UIS:IsKeyDown(Enum.KeyCode.E) then move += Vector3.yAxis end
+		if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q) then move -= Vector3.yAxis end
+		local spd = Freecam.Speed * (UIS:IsKeyDown(Enum.KeyCode.LeftShift) and 2.5 or 1)
+		if move.Magnitude > 0 then
+			Freecam.Pos += move.Unit * spd * dt
+		end
+		cam.CFrame = CFrame.new(Freecam.Pos) * rot
+	end)
+	table.insert(cleanups, function()
+		fcStop()
+		fcClearMarker()
+	end)
+
+	createFeature({
+		name = "Freecam",
+		desc = "RMB look, WASD move, T mark, G TP",
+		y = NOCLIP_Y + (CARD_H + 14) * 2,
+		offImg = ASSETS.NoclipOff,
+		onImg = ASSETS.NoclipOn,
+		floatPos = UDim2.new(0, 296, 1, -84),
+		onToggle = function(v)
+			if v then fcStart() else fcStop() end
+		end,
+	})
 	textLabel({
 		Text = "Tip: hold a floating button for 2s to move it · menu open = buttons hidden",
 		Font = Enum.Font.Gotham,
