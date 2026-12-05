@@ -4808,7 +4808,7 @@ do
 	-- FPS BOOST: chunked, reversible pass. It never writes FogEnd/FogStart,
 	-- CurrentCamera, StreamingEnabled, or removes geometry, so draw distance stays intact.
 	----------------------------------------------------------------
-	local FB = { Enabled=false, saved={}, queue={}, head=1, tail=0, accumulator=0, sweep=0, gui=nil, fpsConn=nil }
+	local FB = { Enabled=false, Potato=false, saved={}, queue={}, head=1, tail=0, accumulator=0, sweep=0, gui=nil, fpsConn=nil }
 	local fbGlobals = { shadows=Lighting.GlobalShadows, softness=Lighting.ShadowSoftness,
 		specular=Lighting.EnvironmentSpecularScale, interpolation=workspace.InterpolationThrottling }
 	local fbTerrain = workspace:FindFirstChildOfClass("Terrain")
@@ -4834,6 +4834,19 @@ do
 		-- textures made the world white and broke the grayscale pass.
 		if inst:IsA("BasePart") then
 			fbRemember(inst,"CastShadow"); inst.CastShadow=false
+			if FB.Potato then
+				fbRemember(inst,"Material"); inst.Material=Enum.Material.SmoothPlastic
+				fbRemember(inst,"Reflectance"); inst.Reflectance=0
+				fbRemember(inst,"Color")
+				local c = inst.Color
+				local g = c.R * 0.299 + c.G * 0.587 + c.B * 0.114
+				inst.Color = Color3.new(g, g, g)
+				if inst:IsA("MeshPart") then
+					fbRemember(inst,"TextureID"); inst.TextureID=""
+				end
+			end
+		elseif FB.Potato and (inst:IsA("Decal") or inst:IsA("Texture")) then
+			fbRemember(inst,"Transparency"); inst.Transparency=1
 		elseif inst:IsA("ParticleEmitter") or inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles")
 			or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("PostEffect") then
 			if inst.Enabled then fbRemember(inst,"Enabled"); inst.Enabled=false end
@@ -5073,6 +5086,19 @@ do
 		onToggle = function(v)
 			FB.Enabled = v
 			fbSet(v)
+		end,
+	}))
+
+	add(featureBlock(visEffectsScroll, Y, {
+		name = "Potato Grayscale",
+		onToggle = function(v)
+			FB.Potato = v
+			if v then
+				FB.Enabled = true
+				fbSet(true)
+			elseif not FB.Enabled then
+				fbSet(false)
+			end
 		end,
 	}))
 
