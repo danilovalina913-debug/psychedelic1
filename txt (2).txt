@@ -3222,7 +3222,7 @@ do
 			end
 		end
 		lightApply()
-	end)
+	end))
 	local function lightingChanged() if ESP.Fullbright or ESP.FixedTime then task.defer(lightApply) end end
 	table.insert(conns, Lighting.Changed:Connect(lightingChanged))
 	table.insert(conns, Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function(c) task.defer(register,c) end) end))
