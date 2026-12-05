@@ -5147,11 +5147,6 @@ do
 				end
 				fbRemember(inst,"Material"); inst.Material=Enum.Material.SmoothPlastic
 				fbRemember(inst,"Reflectance"); inst.Reflectance=0
-				fbRemember(inst,"Color")
-				local c = inst.Color
-				local g = c.R * 0.299 + c.G * 0.587 + c.B * 0.114
-				local d = math.clamp(g * 0.45, 0.12, 0.38)
-				inst.Color = Color3.new(d, d, d)
 				if inst:IsA("MeshPart") then
 					fbRemember(inst,"TextureID"); inst.TextureID=""
 				end
@@ -5172,7 +5167,7 @@ do
 		Lighting.GlobalShadows=false; Lighting.ShadowSoftness=0
 		Lighting.EnvironmentSpecularScale=Shader.Enabled and math.max(Shader.originalSpecular,0.75) or 0
 		if FB.Potato and fbTerrain then
-			local dark = Color3.fromRGB(45, 45, 48)
+			local dark = Color3.fromRGB(14, 14, 16)
 			for _, mat in ipairs({
 				Enum.Material.Snow, Enum.Material.Grass, Enum.Material.LeafyGrass,
 				Enum.Material.Ground, Enum.Material.Mud, Enum.Material.Rock,
