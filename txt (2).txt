@@ -4148,13 +4148,32 @@ do
 			Size = UDim2.fromOffset(220, 22),
 			Parent = panel,
 		})
+		local fbKey = "fb_" .. tostring(cfg.name or y)
+		local fbSaved = (type(savedSettings) == "table" and type(savedSettings[fbKey]) == "table") and savedSettings[fbKey] or nil
+		local function fbSave(subKey, val)
+			if type(savedSettings) ~= "table" then return end
+			savedSettings[fbKey] = savedSettings[fbKey] or {}
+			savedSettings[fbKey][subKey] = val
+			if saveSettings then saveSettings() end
+		end
+		local initOn = (fbSaved and fbSaved.on ~= nil) and fbSaved.on or (cfg.initial == true)
 		local sw
-		sw = makeSwitch(panel, UDim2.new(1, -14, 0, 15), Vector2.new(1, 0), cfg.initial == true, function(v)
+		sw = makeSwitch(panel, UDim2.new(1, -14, 0, 15), Vector2.new(1, 0), initOn, function(v)
 			sw.Set(v)
+			fbSave("on", v)
 			if cfg.onToggle then cfg.onToggle(v) end
 		end)
+		if fbSaved and fbSaved.on ~= nil and fbSaved.on ~= (cfg.initial == true) then
+			task.defer(function()
+				if cfg.onToggle then cfg.onToggle(fbSaved.on) end
+			end)
+		end
 		if cfg.color then
 			local curCol = cfg.color
+			if fbSaved and type(fbSaved.col) == "table" and #fbSaved.col >= 3 then
+				curCol = Color3.new(fbSaved.col[1], fbSaved.col[2], fbSaved.col[3])
+				if cfg.onColor then cfg.onColor(curCol) end
+			end
 			local swatch = new("TextButton", {
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -64, 0, 12),
@@ -4171,6 +4190,7 @@ do
 				openColorPopup(curCol, function(c)
 					curCol = c
 					swatch.BackgroundColor3 = c
+					fbSave("col", {c.R, c.G, c.B})
 					if cfg.onColor then cfg.onColor(c) end
 				end)
 			end)
@@ -4188,7 +4208,10 @@ do
 		local iy = 56
 		for _, e in ipairs(extras) do
 			if e.kind == "dropdown" then
-				local idx = e.default or 1
+				local idx = (fbSaved and type(fbSaved[e.label]) == "number") and fbSaved[e.label] or (e.default or 1)
+				if fbSaved and type(fbSaved[e.label]) == "number" and e.onChange then
+					task.defer(function() e.onChange(idx) end)
+				end
 				textLabel({
 					Text = e.label,
 					Font = Enum.Font.GothamMedium,
@@ -4272,6 +4295,7 @@ do
 							play("Click")
 							idx = i
 							btn.Text = name
+							fbSave(e.label, i)
 							closeDropdown()
 							if e.onChange then e.onChange(i) end
 						end)
