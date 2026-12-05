@@ -4222,11 +4222,12 @@ do
 						return
 					end
 					closeDropdown()
+					local menuH = math.min(8 + #e.opts * 30, 170)
 					local menu = new("Frame", {
 						Name = "DropMenu",
 						AnchorPoint = Vector2.new(1, 0),
 						Position = UDim2.new(1, -14, 0, rowY + 34),
-						Size = UDim2.fromOffset(130, 8 + #e.opts * 30),
+						Size = UDim2.fromOffset(140, menuH),
 						BackgroundColor3 = Color3.fromRGB(14, 14, 18),
 						BackgroundTransparency = 0.08,
 						BorderSizePixel = 0,
@@ -4241,6 +4242,17 @@ do
 							panel.ZIndex = 1
 						end
 					end)
+					local listBox = new("ScrollingFrame", {
+						Size = UDim2.fromScale(1, 1),
+						CanvasSize = UDim2.fromOffset(0, 8 + #e.opts * 30),
+						ScrollBarThickness = 3,
+						ScrollBarImageColor3 = WHITE,
+						ScrollBarImageTransparency = 0.5,
+						BackgroundTransparency = 1,
+						BorderSizePixel = 0,
+						ZIndex = 50,
+						Parent = menu,
+					})
 					for i, name in ipairs(e.opts) do
 						local ob = new("TextButton", {
 							Position = UDim2.fromOffset(6, 4 + (i - 1) * 30),
@@ -4254,7 +4266,7 @@ do
 							AutoButtonColor = false,
 							BorderSizePixel = 0,
 							ZIndex = 51,
-							Parent = menu,
+							Parent = listBox,
 						}, { corner(nil, 8) })
 						ob.Activated:Connect(function()
 							play("Click")
@@ -4501,24 +4513,43 @@ do
 		local function createCircle(position)
 			local COLOR = Jump.Color
 			local style = Jump.Style or 1
-			if style == 2 then
-				-- Sakura Neon Ring
+			if style == 2 or style == 6 or style == 7 or style == 8 or style == 13 then
+				-- Sakura Ring / Spirit Ring / Neon Ring / Mist Ring / Fuzz Ring
 				local p = Instance.new("Part")
 				p.Name = "JumpCircle"; p.Anchored = true; p.CanCollide = false; p.CanTouch = false; p.CanQuery = false; p.CastShadow = false; p.Transparency = 1
 				p.Size = Vector3.new(4, 0.05, 4); p.CFrame = CFrame.new(position + Vector3.new(0, 0.06, 0)); p.Parent = workspace
 				local g = Instance.new("SurfaceGui"); g.Face = Enum.NormalId.Top; g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize; g.CanvasSize = Vector2.new(512, 512); g.LightInfluence = 0; g.Brightness = 2; g.Parent = p
 				local f = Instance.new("Frame"); f.AnchorPoint = Vector2.new(0.5, 0.5); f.Position = UDim2.new(0.5, 0, 0.5, 0); f.Size = UDim2.new(0.9, 0, 0.9, 0); f.BackgroundTransparency = 1; f.Parent = g
 				Instance.new("UICorner", f).CornerRadius = UDim.new(0.5, 0)
-				local st = Instance.new("UIStroke", f); st.Thickness = 28; st.Color = COLOR; st.Transparency = 0.05
+				local st = Instance.new("UIStroke", f)
+				st.Color = (style == 6) and COLOR:Lerp(WHITE, 0.35) or COLOR
+				st.Thickness = (style == 7) and 28 or (style == 8) and 40 or (style == 13) and 55 or 14
+				st.Transparency = (style == 8 or style == 13) and 0.45 or 0.05
 				TweenService:Create(p, TweenInfo.new(0.95, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = Vector3.new(9.5, 0.05, 9.5)}):Play()
-				TweenService:Create(st, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {Transparency = 1, Thickness = 8}):Play()
+				TweenService:Create(st, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {Transparency = 1, Thickness = 4}):Play()
 				Debris:AddItem(p, 1.3)
 				return
 			elseif style == 3 then
-				-- Sakura Triple Ring
+				-- Sakura Disc
+				local p = Instance.new("Part")
+				p.Name = "JumpCircle"; p.Anchored = true; p.CanCollide = false; p.CanTouch = false; p.CanQuery = false; p.CastShadow = false; p.Transparency = 1
+				p.Size = Vector3.new(3.5, 0.05, 3.5); p.CFrame = CFrame.new(position + Vector3.new(0, 0.06, 0)); p.Parent = workspace
+				local g = Instance.new("SurfaceGui"); g.Face = Enum.NormalId.Top; g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize; g.CanvasSize = Vector2.new(512, 512); g.LightInfluence = 0; g.Brightness = 1.6; g.Parent = p
+				local f = Instance.new("Frame"); f.AnchorPoint = Vector2.new(0.5, 0.5); f.Position = UDim2.new(0.5, 0, 0.5, 0); f.Size = UDim2.new(0.92, 0, 0.92, 0); f.BackgroundColor3 = COLOR; f.BackgroundTransparency = 0.45; f.BorderSizePixel = 0; f.Parent = g
+				Instance.new("UICorner", f).CornerRadius = UDim.new(0.5, 0)
+				TweenService:Create(p, TweenInfo.new(0.9, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = Vector3.new(9.5, 0.05, 9.5)}):Play()
+				TweenService:Create(f, TweenInfo.new(1.0, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {BackgroundTransparency = 1}):Play()
+				Debris:AddItem(p, 1.2)
+				return
+			elseif style == 4 or style == 9 then
+				-- Sakura Rings + Light / Triple Ring
 				local p = Instance.new("Part")
 				p.Name = "JumpCircle"; p.Anchored = true; p.CanCollide = false; p.CanTouch = false; p.CanQuery = false; p.CastShadow = false; p.Transparency = 1
 				p.Size = Vector3.new(5, 0.05, 5); p.CFrame = CFrame.new(position + Vector3.new(0, 0.06, 0)); p.Parent = workspace
+				if style == 4 then
+					local pl = Instance.new("PointLight", p); pl.Color = COLOR; pl.Range = 12; pl.Brightness = 2
+					TweenService:Create(pl, TweenInfo.new(1.0, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {Brightness = 0}):Play()
+				end
 				local g = Instance.new("SurfaceGui"); g.Face = Enum.NormalId.Top; g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize; g.CanvasSize = Vector2.new(512, 512); g.LightInfluence = 0; g.Brightness = 2; g.Parent = p
 				for k = 1, 3 do
 					local sz = 0.96 - 0.12 * (k - 1)
@@ -4530,22 +4561,44 @@ do
 				TweenService:Create(p, TweenInfo.new(1.0, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = Vector3.new(10.5, 0.05, 10.5)}):Play()
 				Debris:AddItem(p, 1.4)
 				return
-			elseif style == 4 then
-				-- Sakura Corona (rays)
+			elseif style == 5 or style == 11 or style == 12 or style == 14 then
+				-- Sakura Thorn Crown / Corona / Swirl Flare / Pink Swirl
 				local hub = Instance.new("Part"); hub.Name = "JumpCircle"; hub.Anchored = true; hub.CanCollide = false; hub.CanTouch = false; hub.CanQuery = false; hub.CastShadow = false; hub.Transparency = 1
 				hub.Size = Vector3.new(0.2, 0.2, 0.2); hub.CFrame = CFrame.new(position); hub.Parent = workspace
-				local tip = COLOR:Lerp(WHITE, 0.6)
-				for i = 1, 24 do
-					local ang = (i / 24) * math.pi * 2
-					local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
-					local a0 = Instance.new("Attachment", hub); a0.Position = dir * 1.2 + Vector3.new(0, 0.08, 0)
-					local a1 = Instance.new("Attachment", hub); a1.Position = dir * 2.4 + Vector3.new(0, 0.45, 0)
-					local b = Instance.new("Beam", hub); b.Attachment0 = a0; b.Attachment1 = a1; b.FaceCamera = true; b.Segments = 1; b.LightEmission = 1; b.LightInfluence = 0; b.Width0 = 0.3; b.Width1 = 0; b.Color = ColorSequence.new(COLOR, tip)
-					TweenService:Create(a0, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = dir * 5.2 + Vector3.new(0, 0.08, 0)}):Play()
-					TweenService:Create(a1, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = dir * 6.5 + Vector3.new(0, 0.55, 0)}):Play()
-					TweenService:Create(b, TweenInfo.new(0.85, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {Width0 = 0}):Play()
+				local tip = (style == 14) and Color3.fromRGB(255, 140, 220) or COLOR:Lerp(WHITE, 0.6)
+				local count = (style == 5) and 16 or (style == 12 or style == 14) and 18 or 24
+				for i = 1, count do
+					local ang = (i / count) * math.pi * 2
+					local twist = (style == 12 or style == 14) and 0.45 or 0
+					local dir0 = Vector3.new(math.cos(ang), 0, math.sin(ang))
+					local dir1 = Vector3.new(math.cos(ang + twist), 0, math.sin(ang + twist))
+					local a0 = Instance.new("Attachment", hub); a0.Position = dir0 * 1.2 + Vector3.new(0, 0.08, 0)
+					local a1 = Instance.new("Attachment", hub); a1.Position = dir1 * ((style == 5) and 2.8 or 2.4) + Vector3.new(0, (style == 5) and 0.7 or 0.45, 0)
+					local b = Instance.new("Beam", hub); b.Attachment0 = a0; b.Attachment1 = a1; b.FaceCamera = true; b.Segments = 1; b.LightEmission = 1; b.LightInfluence = 0; b.Width0 = 0.32; b.Width1 = 0; b.Color = ColorSequence.new(COLOR, tip)
+					TweenService:Create(a0, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = dir0 * 5.2 + Vector3.new(0, 0.08, 0)}):Play()
+					TweenService:Create(a1, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = dir1 * 6.5 + Vector3.new(0, 0.55, 0)}):Play()
+					TweenService:Create(b, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {Width0 = 0}):Play()
 				end
 				Debris:AddItem(hub, 1.2)
+				return
+			elseif style == 10 then
+				-- Sakura Sparkle Halo
+				local hub = Instance.new("Part"); hub.Name = "JumpCircle"; hub.Anchored = true; hub.CanCollide = false; hub.CanTouch = false; hub.CanQuery = false; hub.CastShadow = false; hub.Transparency = 1
+				hub.Size = Vector3.new(0.2, 0.2, 0.2); hub.CFrame = CFrame.new(position); hub.Parent = workspace
+				for i = 1, 18 do
+					local ang = (i / 18) * math.pi * 2
+					local dot = Instance.new("Part", hub)
+					dot.Anchored = true; dot.CanCollide = false; dot.CanTouch = false; dot.CanQuery = false; dot.CastShadow = false
+					dot.Material = Enum.Material.Neon; dot.Color = COLOR:Lerp(WHITE, 0.4); dot.Size = Vector3.new(0.22, 0.22, 0.22)
+					dot.Shape = Enum.PartType.Ball
+					dot.CFrame = CFrame.new(position + Vector3.new(math.cos(ang) * 1.2, 0.2, math.sin(ang) * 1.2))
+					TweenService:Create(dot, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						CFrame = CFrame.new(position + Vector3.new(math.cos(ang) * 5.2, 0.55, math.sin(ang) * 5.2)),
+						Transparency = 1,
+						Size = Vector3.new(0.05, 0.05, 0.05),
+					}):Play()
+				end
+				Debris:AddItem(hub, 1.1)
 				return
 			end
 			local part = Instance.new("Part")
@@ -4658,7 +4711,69 @@ do
 			return o
 		end
 		local foot = -(root.Size.Y / 2) - (hum and hum.HipHeight or 2) + 0.15
-		if style == 4 then -- Sparkles
+		if style >= 5 then
+			-- Sakura Trail modes (5..16)
+			local trCol = color:Lerp(WHITE, 0.35)
+			local cseq = ColorSequence.new(color, trCol)
+			local function mkTr(p0, p1, w, l, light)
+				local a0 = add(newP("Attachment", { Position = p0 }, root))
+				local a1 = add(newP("Attachment", { Position = p1 }, root))
+				return add(newP("Trail", {
+					Attachment0 = a0,
+					Attachment1 = a1,
+					Lifetime = l or life,
+					MinLength = 0.05,
+					FaceCamera = true,
+					LightEmission = light or 1,
+					LightInfluence = 0,
+					Color = cseq,
+					Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.05),
+						NumberSequenceKeypoint.new(0.6, 0.45),
+						NumberSequenceKeypoint.new(1, 1),
+					}),
+					WidthScale = NumberSequence.new(w or 0.9, 0),
+				}, root))
+			end
+			if style == 5 then -- Comet
+				mkTr(Vector3.new(0, 0.55, 0), Vector3.new(0, -0.55, 0), 1.35, life * 1.15, 1)
+				local at = add(newP("Attachment", { Position = Vector3.new(0, 0, 0) }, root))
+				add(newP("ParticleEmitter", {
+					Rate = 28, Lifetime = NumberRange.new(0.3, 0.65), Speed = NumberRange.new(0.5, 2.5),
+					SpreadAngle = Vector2.new(35, 35), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) }),
+					Color = cseq, LightEmission = 1, LightInfluence = 0,
+				}, at))
+			elseif style == 6 or style == 12 then -- Star / Constellation
+				mkTr(Vector3.new(0, 0.35, 0), Vector3.new(0, -0.35, 0), 0.7, life, 1)
+				local at = add(newP("Attachment", { Position = Vector3.new(0, 0, 0) }, root))
+				add(newP("ParticleEmitter", {
+					Rate = (style == 12) and 45 or 30, Lifetime = NumberRange.new(0.4, 0.9), Speed = NumberRange.new(0.4, 2),
+					SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.22), NumberSequenceKeypoint.new(1, 0) }),
+					Color = ColorSequence.new(WHITE, color), LightEmission = 1, LightInfluence = 0,
+				}, at))
+			elseif style == 7 or style == 14 then -- Spiral / Twist
+				mkTr(Vector3.new(-0.7, 0.4, 0), Vector3.new(0.7, -0.4, 0), 0.85, life, 1)
+				mkTr(Vector3.new(0.7, 0.4, 0), Vector3.new(-0.7, -0.4, 0), 0.85, life, 1)
+			elseif style == 8 then -- Ring
+				mkTr(Vector3.new(-0.9, 0, 0), Vector3.new(0.9, 0, 0), 1.1, life * 0.9, 1)
+			elseif style == 9 then -- Lightning
+				mkTr(Vector3.new(0, 0.8, 0), Vector3.new(0, -0.8, 0), 0.45, life * 0.6, 1)
+				mkTr(Vector3.new(-0.45, 0.3, 0), Vector3.new(0.45, -0.3, 0), 0.35, life * 0.5, 1)
+			elseif style == 10 or style == 13 then -- Flow / Silk
+				mkTr(Vector3.new(0, 0.75, 0), Vector3.new(0, -0.75, 0), (style == 13) and 1.25 or 0.95, life * 1.2, 0.85)
+			elseif style == 11 or style == 16 then -- Ribbons / Dual Flow
+				mkTr(Vector3.new(-0.85, 0.45, 0), Vector3.new(-0.85, -0.45, 0), 0.65, life, 1)
+				mkTr(Vector3.new(0.85, 0.45, 0), Vector3.new(0.85, -0.45, 0), 0.65, life, 1)
+			elseif style == 15 then -- Flame Ribbon
+				mkTr(Vector3.new(0, 0.6, 0), Vector3.new(0, foot + 0.2, 0), 1.2, life * 0.85, 1)
+				local at = add(newP("Attachment", { Position = Vector3.new(0, foot + 0.5, 0) }, root))
+				add(newP("ParticleEmitter", {
+					Rate = 35, Lifetime = NumberRange.new(0.25, 0.55), Speed = NumberRange.new(1, 3.5),
+					SpreadAngle = Vector2.new(25, 25), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) }),
+					Color = ColorSequence.new(color, Color3.fromRGB(255, 180, 80)), LightEmission = 1, LightInfluence = 0,
+				}, at))
+			end
+		elseif style == 4 then -- Sparkles
 			local at = add(newP("Attachment", { Position = Vector3.new(0, foot + 0.4, 0) }, root))
 			add(newP("ParticleEmitter", {
 				Rate = 40,
@@ -5266,7 +5381,11 @@ do
 			{
 				kind = "dropdown",
 				label = "Style",
-				opts = { "Default", "Neon Ring", "Triple Ring", "Corona" },
+				opts = {
+					"Default", "Ring", "Disc", "Rings + Light", "Thorn Crown",
+					"Spirit Ring", "Neon Ring", "Mist Ring", "Triple Ring",
+					"Sparkle Halo", "Corona", "Swirl Flare", "Fuzz Ring", "Pink Swirl",
+				},
 				default = 1,
 				onChange = function(i)
 					Jump.Style = i
@@ -5290,7 +5409,12 @@ do
 			{
 				kind = "dropdown",
 				label = "Style",
-				opts = { "Ribbon", "Rainbow", "Ground" },
+				opts = {
+					"Ribbon", "Rainbow", "Ground", "Sparkles",
+					"Comet", "Star", "Spiral", "Ring",
+					"Lightning", "Flow", "Ribbons", "Constellation",
+					"Silk", "Twist", "Flame Ribbon", "Dual Flow",
+				},
 				default = 1,
 				onChange = function(i)
 					TR.Style = i
