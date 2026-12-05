@@ -3178,9 +3178,12 @@ do
 			return Color3.fromHSV(ratio*0.33,1,1)
 		end
 		if ESP.ColorMode == "visibility" then
-			local visible, needed=0,math.min(2,#item.parts)
-			for _,part in ipairs(item.parts) do if partVisible(item,part,camera) then visible+=1; if visible>=needed then break end end end
-			return visible>=needed and Color3.fromRGB(0,255,0) or Color3.fromRGB(255,0,0)
+			for _, part in ipairs(item.parts) do
+				if partVisible(item, part, camera) then
+					return Color3.fromRGB(0, 255, 0)
+				end
+			end
+			return Color3.fromRGB(255, 0, 0)
 		end
 		return ESP.Color
 	end
@@ -5154,10 +5157,20 @@ do
 		-- Keep all renderable assets/materials untouched: stripping mesh/decal
 		-- textures made the world white and broke the grayscale pass.
 		if inst:IsA("BasePart") then
+			local anc = inst:FindFirstAncestorOfClass("Model")
+			if (anc and anc:FindFirstChildOfClass("Humanoid")) or inst:FindFirstAncestorOfClass("Tool") or inst:FindFirstAncestorOfClass("Accessory") then
+				return
+			end
+			local ln = string.lower(inst.Name .. " " .. (inst.Parent and inst.Parent.Name or ""))
+			if string.find(ln, "weapon") or string.find(ln, "gun") or string.find(ln, "knife")
+				or string.find(ln, "sword") or string.find(ln, "rifle") or string.find(ln, "pistol")
+				or string.find(ln, "shotgun") or string.find(ln, "sniper") or string.find(ln, "ammo") then
+				return
+			end
 			fbRemember(inst,"CastShadow"); inst.CastShadow=false
 			if FB.Potato then
 				if not inst.CanCollide then
-					local n = string.lower(inst.Name .. " " .. (inst.Parent and inst.Parent.Name or ""))
+					local n = ln
 					if string.find(n, "grass") or string.find(n, "leaf") or string.find(n, "leaves")
 						or string.find(n, "foliage") or string.find(n, "bush") or string.find(n, "shrub")
 						or string.find(n, "plant") or string.find(n, "flower") or string.find(n, "fern")
@@ -5171,13 +5184,22 @@ do
 				end
 				fbRemember(inst,"Material"); inst.Material=Enum.Material.SmoothPlastic
 				fbRemember(inst,"Reflectance"); inst.Reflectance=0
+				fbRemember(inst,"Color"); inst.Color=Color3.fromRGB(28, 28, 32)
 				if inst:IsA("MeshPart") then
 					fbRemember(inst,"TextureID"); inst.TextureID=""
 				end
 			end
 		elseif FB.Potato and inst:IsA("SurfaceAppearance") then
+			local anc = inst:FindFirstAncestorOfClass("Model")
+			if (anc and anc:FindFirstChildOfClass("Humanoid")) or inst:FindFirstAncestorOfClass("Tool") or inst:FindFirstAncestorOfClass("Accessory") then
+				return
+			end
 			fbRemember(inst,"Parent"); inst.Parent=nil
 		elseif FB.Potato and (inst:IsA("Decal") or inst:IsA("Texture")) then
+			local anc = inst:FindFirstAncestorOfClass("Model")
+			if (anc and anc:FindFirstChildOfClass("Humanoid")) or inst:FindFirstAncestorOfClass("Tool") or inst:FindFirstAncestorOfClass("Accessory") then
+				return
+			end
 			fbRemember(inst,"Transparency"); inst.Transparency=1
 		elseif inst:IsA("ParticleEmitter") or inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles")
 			or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("PostEffect") then
