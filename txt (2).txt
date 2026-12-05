@@ -2207,27 +2207,52 @@ do
 	table.insert(cleanups, flyStop)
 end
 --------------------------------------------------------------------
--- NOCLIP
+-- NOCLIP (Multi-method: Stepped + Heartbeat CanCollide/CanTouch + CFrame wall-step bypass)
 --------------------------------------------------------------------
 local Noclip = { Enabled = false }
 local noclipRestore
 do
 	local noclipTouched = {}
-	bind(RunService.Stepped, function()
+	local function applyNoclip()
 		if not Noclip.Enabled then return end
 		local c = LocalPlayer.Character
 		if not c then return end
 		for _, p in ipairs(c:GetDescendants()) do
-			if p:IsA("BasePart") and p.CanCollide then
-				noclipTouched[p] = true
-				p.CanCollide = false
+			if p:IsA("BasePart") then
+				if p.CanCollide then
+					if not noclipTouched[p] then noclipTouched[p] = {} end
+					noclipTouched[p].collide = true
+					p.CanCollide = false
+				end
+				if p.CanTouch then
+					if not noclipTouched[p] then noclipTouched[p] = {} end
+					noclipTouched[p].touch = true
+					p.CanTouch = false
+				end
+			end
+		end
+	end
+	bind(RunService.Stepped, applyNoclip)
+	bind(RunService.Heartbeat, function(dt)
+		if not Noclip.Enabled then return end
+		applyNoclip()
+		local c = LocalPlayer.Character
+		if not c then return end
+		local hum = c:FindFirstChildOfClass("Humanoid")
+		local hrp = c:FindFirstChild("HumanoidRootPart")
+		if hum and hrp and hum.MoveDirection.Magnitude > 0.05 then
+			local vel = hrp.AssemblyLinearVelocity
+			local horizSpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+			if horizSpeed < hum.WalkSpeed * 0.35 then
+				hrp.CFrame = hrp.CFrame + hum.MoveDirection * (hum.WalkSpeed * math.min(dt, 0.05))
 			end
 		end
 	end)
 	noclipRestore = function()
-		for p in pairs(noclipTouched) do
+		for p, state in pairs(noclipTouched) do
 			if p and p.Parent then
-				p.CanCollide = true
+				if state.collide then p.CanCollide = true end
+				if state.touch then p.CanTouch = true end
 			end
 		end
 		table.clear(noclipTouched)
