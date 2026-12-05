@@ -5082,23 +5082,11 @@ do
 	}))
 
 	add(featureBlock(visEffectsScroll, Y, {
-		name = "FPS Boost",
-		onToggle = function(v)
-			FB.Enabled = v
-			fbSet(v)
-		end,
-	}))
-
-	add(featureBlock(visEffectsScroll, Y, {
 		name = "Potato Grayscale",
 		onToggle = function(v)
 			FB.Potato = v
-			if v then
-				FB.Enabled = true
-				fbSet(true)
-			elseif not FB.Enabled then
-				fbSet(false)
-			end
+			FB.Enabled = v
+			fbSet(v)
 		end,
 	}))
 
