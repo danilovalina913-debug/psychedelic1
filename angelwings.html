@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>angelwings</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 38%, #fff6fa 0%, #fde3ef 48%, #f8d3e6 100%);
+      color: #4d223e;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Navbar */
+    .nav-wrap {
+      margin-top: 18px;
+      width: min(1160px, 94vw);
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 999px;
+      padding: 8px 10px 8px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 10px 30px rgba(140, 62, 102, 0.08);
+      position: relative;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+      color: #3f1c32;
+      text-decoration: none;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #5b3a4e;
+    }
+    .nav-links a {
+      text-decoration: none;
+      color: inherit;
+      transition: color 0.15s;
+    }
+    .nav-links a:hover { color: #8c3e66; }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill-btn {
+      border: 1px solid rgba(140, 62, 102, 0.14);
+      background: rgba(255, 255, 255, 0.85);
+      color: #4d223e;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-btn.primary {
+      background: #8e4b6d;
+      color: #fff;
+      border-color: transparent;
+      padding: 8px 18px;
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px 90px;
+      text-align: center;
+    }
+    .wings-bg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .wings-bg svg {
+      width: min(1050px, 95vw);
+      height: auto;
+      opacity: 0.92;
+      filter: drop-shadow(0 12px 35px rgba(206, 128, 168, 0.18));
+    }
+
+    .halo {
+      position: relative;
+      z-index: 2;
+      width: 190px;
+      height: 44px;
+      border-radius: 50%;
+      border: 4px solid #ff7ac6;
+      transform: rotate(-12deg);
+      margin-bottom: 42px;
+      box-shadow:
+        0 0 18px rgba(255, 105, 195, 0.85),
+        inset 0 0 14px rgba(255, 105, 195, 0.55);
+      background: radial-gradient(ellipse at center, rgba(255, 180, 225, 0.18), transparent 70%);
+    }
+
+    .title {
+      position: relative;
+      z-index: 2;
+      font-size: clamp(54px, 8vw, 108px);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      color: #5b2345;
+      text-shadow:
+        0 0 28px rgba(255, 125, 195, 0.55),
+        0 6px 22px rgba(91, 35, 69, 0.18);
+      line-height: 1;
+      margin-bottom: 18px;
+    }
+
+    .subtitle {
+      position: relative;
+      z-index: 2;
+      max-width: 440px;
+      font-size: 16px;
+      line-height: 1.5;
+      color: #6b485d;
+      margin-bottom: 28px;
+    }
+
+    .cta-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .cta-btn {
+      border-radius: 14px;
+      padding: 13px 24px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid rgba(142, 75, 109, 0.18);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .cta-btn:hover { transform: translateY(-1px); }
+    .cta-btn.primary {
+      background: #8e4b6d;
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 10px 24px rgba(142, 75, 109, 0.25);
+    }
+    .cta-btn.secondary {
+      background: rgba(255, 255, 255, 0.78);
+      color: #4d223e;
+      backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body>
+  <header class="nav-wrap">
+    <a href="#" class="brand">
+      <svg width="22" height="16" viewBox="0 0 24 16" fill="none">
+        <path d="M12 13C8 13 3 9 1 2C5 4 9 6 12 10C15 6 19 4 23 2C21 9 16 13 12 13Z" fill="#8e4b6d"/>
+      </svg>
+      angelwings
+    </a>
+    <nav class="nav-links">
+      <a href="#">Продукты</a>
+      <a href="#">В игре</a>
+      <a href="#">Вопросы</a>
+      <a href="#">Сообщество</a>
+      <a href="#">Обновления</a>
+      <a href="#">Помощь</a>
+      <a href="#">Поддержка</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="pill-btn">RU</button>
+      <button class="pill-btn">☀</button>
+      <button class="pill-btn">Войти</button>
+      <button class="pill-btn primary">Кабинет</button>
+    </div>
+  </header>
+
+  <main class="hero">
+    <div class="wings-bg">
+      <svg viewBox="0 0 1000 520" fill="none">
+        <defs>
+          <linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="#f5d5e6" stop-opacity="0.7"/>
+          </linearGradient>
+        </defs>
+        <!-- Left Wing -->
+        <path d="M470 420 C350 400, 180 280, 90 60 C190 120, 290 180, 470 330 Z" fill="url(#wingGrad)" stroke="#e4b8cf" stroke-width="1.5"/>
+        <path d="M460 430 C320 420, 170 340, 110 180 C210 220, 310 270, 460 370 Z" fill="url(#wingGrad)" stroke="#e4b8cf" stroke-width="1.5"/>
+        <path d="M450 440 C310 445, 200 400, 150 300 C240 320, 330 350, 450 405 Z" fill="url(#wingGrad)" stroke="#e4b8cf" stroke-width="1.5"/>
+        <!-- Right Wing -->
+        <path d="M530 420 C650 400, 820 280, 910 60 C810 120, 710 180, 530 330 Z" fill="url(#wingGrad)" stroke="#e4b8cf" stroke-width="1.5"/>
+        <path d="M540 430 C680 420, 830 340, 890 180 C790 220, 690 270, 540 370 Z" fill="url(#wingGrad)" stroke="#e4b8cf" stroke-width="1.5"/>
+        <path d="M550 440 C690 445, 800 400, 850 300 C760 320, 670 350, 550 405 Z" fill="url(#wingGrad)" stroke="#e4b8cf" stroke-width="1.5"/>
+      </svg>
+    </div>
+
+    <div class="halo"></div>
+    <h1 class="title">angelwings</h1>
+    <p class="subtitle">Подписка на ROB RUN. Оплата, доступ и поддержка в одном кабинете.</p>
+    <div class="cta-row">
+      <button class="cta-btn primary">Выбрать подписку</button>
+      <button class="cta-btn secondary">Как выглядит в игре</button>
+    </div>
+  </main>
+</body>
+</html>
