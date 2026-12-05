@@ -3157,16 +3157,21 @@ do
 	local function partVisible(item, part, camera)
 		local filter={LocalPlayer.Character}
 		local origin=camera.CFrame.Position; local direction=part.Position-origin
+		visRay.IgnoreWater = true
 		for _=1,16 do
 			visRay.FilterDescendantsInstances=filter
 			local hit=workspace:Raycast(origin,direction,visRay)
-			if not hit then return false end
+			if not hit then return true end
 			if hit.Instance:IsDescendantOf(item.h.Parent) then return true end
 			local model=hit.Instance:FindFirstAncestorOfClass("Model")
-			if model and model:FindFirstChildOfClass("Humanoid") then table.insert(filter,model)
+			if model and model:FindFirstChildOfClass("Humanoid") then
+				table.insert(filter,model)
+			elseif hit.Instance:FindFirstAncestorOfClass("Accessory") then
+				table.insert(filter, hit.Instance:FindFirstAncestorOfClass("Accessory"))
+			elseif hit.Instance.Transparency >= 0.95 or not hit.Instance.CanCollide then
+				table.insert(filter, hit.Instance)
 			else
-				local accessory=hit.Instance:FindFirstAncestorOfClass("Accessory")
-				if accessory then table.insert(filter,accessory) else return false end
+				return false
 			end
 		end
 		return false
@@ -5184,7 +5189,7 @@ do
 				end
 				fbRemember(inst,"Material"); inst.Material=Enum.Material.SmoothPlastic
 				fbRemember(inst,"Reflectance"); inst.Reflectance=0
-				fbRemember(inst,"Color"); inst.Color=Color3.fromRGB(28, 28, 32)
+				fbRemember(inst,"Color"); inst.Color=Color3.fromRGB(72, 72, 78)
 				if inst:IsA("MeshPart") then
 					fbRemember(inst,"TextureID"); inst.TextureID=""
 				end
@@ -5213,7 +5218,7 @@ do
 		Lighting.GlobalShadows=false; Lighting.ShadowSoftness=0
 		Lighting.EnvironmentSpecularScale=Shader.Enabled and math.max(Shader.originalSpecular,0.75) or 0
 		if FB.Potato and fbTerrain then
-			local dark = Color3.fromRGB(14, 14, 16)
+			local dark = Color3.fromRGB(36, 36, 40)
 			for _, mat in ipairs({
 				Enum.Material.Snow, Enum.Material.Grass, Enum.Material.LeafyGrass,
 				Enum.Material.Ground, Enum.Material.Mud, Enum.Material.Rock,
