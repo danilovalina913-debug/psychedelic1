@@ -4235,6 +4235,12 @@ do
 					}, { corner(nil, 10) })
 					stroke(menu, 0.55, 1)
 					openDropdown = menu
+					panel.ZIndex = 20
+					menu.Destroying:Connect(function()
+						if panel and panel.Parent then
+							panel.ZIndex = 1
+						end
+					end)
 					for i, name in ipairs(e.opts) do
 						local ob = new("TextButton", {
 							Position = UDim2.fromOffset(6, 4 + (i - 1) * 30),
