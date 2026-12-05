@@ -2559,11 +2559,11 @@ do
 		TextSize = 10,
 		TextColor3 = Color3.fromRGB(100, 106, 118),
 		TextWrapped = true,
-		Position = UDim2.fromOffset(16, NOCLIP_Y + CARD_H + 8),
+		Position = UDim2.fromOffset(16, NOCLIP_Y + (CARD_H + 14) * 2 + CARD_H + 8),
 		Size = UDim2.new(1, -32, 0, 28),
 		Parent = featScroll,
 	})
-	featScroll.CanvasSize = UDim2.new(0, 0, 0, NOCLIP_Y + CARD_H + 44)
+	featScroll.CanvasSize = UDim2.new(0, 0, 0, NOCLIP_Y + (CARD_H + 14) * 2 + CARD_H + 44)
 end
 --------------------------------------------------------------------
 -- VISUALS: ONE feature "Korblox + Headless" (R6 + R15, local only)
