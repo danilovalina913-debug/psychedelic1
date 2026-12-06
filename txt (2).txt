@@ -200,10 +200,15 @@ local Vis = { Enabled = false, Apply = nil }          -- Korblox + Headless
 local PreviewAPI = { Refresh = nil }                  -- character preview on the right
 local espSaved = type(savedSettings.extras.esp) == "table" and savedSettings.extras.esp or {}
 savedSettings.extras.esp = espSaved
-local ESP = { Page = nil, Enabled = espSaved.enabled == true, ColorMode = espSaved.colorMode or "visibility",
+local ESP = { Page = nil, Enabled = espSaved.enabled == true,
+	PlayersEnabled = espSaved.playersEnabled == nil and espSaved.enabled == true or espSaved.playersEnabled == true,
+	NPCsEnabled = espSaved.npcsEnabled == nil and espSaved.enabled == true or espSaved.npcsEnabled == true,
+	ColorMode = espSaved.colorMode or "visibility",
 	Color = dataToColor(savedSettings.colors.esp, Color3.fromRGB(0, 255, 0)), Fullbright = espSaved.fullbright == true,
 	FixedTime = espSaved.fixedTime == true, Time = tonumber(espSaved.time) or 12 }
 ESP.Save = function()
+	ESP.Enabled = ESP.PlayersEnabled or ESP.NPCsEnabled
+	espSaved.playersEnabled, espSaved.npcsEnabled = ESP.PlayersEnabled, ESP.NPCsEnabled
 	espSaved.enabled, espSaved.colorMode, espSaved.fullbright = ESP.Enabled, ESP.ColorMode, ESP.Fullbright
 	espSaved.fixedTime, espSaved.time = ESP.FixedTime, ESP.Time
 	savedSettings.colors.esp = colorToData(ESP.Color)
@@ -818,6 +823,7 @@ end
 -- Content Panel (inside Main)
 --------------------------------------------------------------------
 local content = glassPanel(main, UDim2.fromOffset(14, 14), UDim2.fromOffset(CONTENT_W, H - 28), 18, 0.9)
+local layout = { cards = {}, pages = {} }
 local closeBtn
 local homeScroll
 do
@@ -1920,6 +1926,7 @@ local function createFeature(cfg)
 	F.RefreshBind = function() end
 	local cardH = compact and CARD_H_COMPACT or (simple and CARD_H_SIMPLE or CARD_H)
 	local card = glassPanel(cfg.parent or featScroll, UDim2.fromOffset(14, cfg.y), UDim2.new(1, -28, 0, cardH), 14, 0.88)
+	layout.cards[cfg.name] = card
 	local tile, icon
 	if not compact then
 		tile = new("Frame", {
@@ -2981,9 +2988,12 @@ do
 		end)
 		return sw
 	end
-	local chamPanel = controlCard(scrolls.Chams, 10, 116, "Player / NPC Chams", "Ближайшие цели — Highlight; остальные — боксы частей тела.")
-	rowSwitch(chamPanel, 62, "Включить Chams", ESP.Enabled, function(v) ESP.Enabled = v; ESP.Save() end)
+	local chamPanel = controlCard(scrolls.Chams, 10, 150, "Chams", "Ближайшие цели — Highlight; остальные — боксы частей тела.")
+	rowSwitch(chamPanel, 62, "Player Chams", ESP.PlayersEnabled, function(v) ESP.PlayersEnabled = v; ESP.Save() end)
+	rowSwitch(chamPanel, 102, "NPC Chams", ESP.NPCsEnabled, function(v) ESP.NPCsEnabled = v; ESP.Save() end)
+	layout.cards["Chams Controls"] = chamPanel
 	local modePanel = controlCard(scrolls.Chams, 136, 204, "Цвет подсветки", "Выбор режима отключает Rainbow и другие режимы.")
+	layout.cards["Chams Color"] = modePanel
 	local modes = { "Rainbow", "Visibility", "HP", "Static" }
 	local modeIndex = 2
 	for i, value in ipairs(modes) do if string.lower(value) == ESP.ColorMode then modeIndex = i end end
@@ -3009,6 +3019,7 @@ do
 		openColorPopup(ESP.Color, function(c) ESP.Color = c; ESP.ColorMode = "static"; colorButton.BackgroundColor3 = c; ESP.Save() end)
 	end)
 	local lightPanel = controlCard(scrolls.Visuals, 10, 172, "Освещение", "Настройки применяются локально и повторно при изменении Lighting.")
+	layout.cards["Lighting"] = lightPanel
 	rowSwitch(lightPanel, 58, "Fullbright", ESP.Fullbright, function(v) ESP.Fullbright = v; ESP.Save() end)
 	rowSwitch(lightPanel, 100, "Фиксированное время", ESP.FixedTime, function(v) ESP.FixedTime = v; ESP.Save() end)
 	local timeButton = new("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 134),
@@ -3201,12 +3212,13 @@ do
 		local cam=workspace.CurrentCamera; local my=LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 		local ranked={}
 		for model,item in pairs(targets) do
+			local enabled = Players:GetPlayerFromCharacter(model) and ESP.PlayersEnabled or (not Players:GetPlayerFromCharacter(model) and ESP.NPCsEnabled)
 			if not model:IsDescendantOf(workspace) or not item.hum:IsDescendantOf(model) or item.hum.Health<=0 then clearTarget(model)
-			elseif ESP.Enabled and my and cam then
+			elseif enabled and my and cam then
 				local root=model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso") or model.PrimaryPart
 				if root and root:IsA("BasePart") then syncParts(model,item); table.insert(ranked,{item=item,dist=(root.Position-my.Position).Magnitude}) end
 			end
-			if item and item.h and not ESP.Enabled then
+			if item and item.h and not enabled then
 				item.h.Enabled=false
 				for _,b in pairs(item.boxes) do b.Visible=false end
 				for _,entry in pairs(item.hidden) do pcall(function() entry.part.LocalTransparencyModifier=entry.value end) end
@@ -3403,7 +3415,12 @@ do
 			end
 		end)
 	end
-	local mainCard = makeCard(22, 142, "Aim Assist", "Hold + Mouse + Instant · fixed automatically")
+	local mainCard = makeCard(10, 110, "Aim Assist", "Hold + Mouse + Instant · fixed automatically")
+	layout.cards["Aim Main"] = mainCard
+	local tuningCard = makeCard(130, 230, "Aim Settings", "One target per hold · no target switching")
+	layout.cards["Aim Tuning"] = tuningCard
+	local targetCard = makeCard(10, 210, "Target", "Target selection and visibility")
+	layout.cards["Aim Target"] = targetCard
 	new("Frame", {
 		Position = UDim2.fromOffset(14, 53), Size = UDim2.new(1, -28, 0, 1),
 		BackgroundColor3 = WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0, Parent = mainCard,
@@ -3431,32 +3448,31 @@ do
 	}, { corner(nil, 9) })
 	stroke(bindButton, 0.7, 1)
 	local initialPart = table.find(TARGET_MODES, Aim.TargetPart) or 1
-	addDropdown(mainCard, 96, "Target Part", TARGET_MODES, initialPart, function(_, name)
+	addDropdown(targetCard, 54, "Target Part", TARGET_MODES, initialPart, function(_, name)
 		Aim.TargetPart = name
 		if clearTarget then clearTarget() end
 		persist()
 	end)
-	local tuningCard = makeCard(174, 332, "FOV & Targeting", "One target per hold · no target switching")
-	addSlider(tuningCard, 54, "FOV Radius", 20, 600, 5, Aim.FOV,
+	addSlider(targetCard, 96, "FOV Radius", 20, 600, 5, Aim.FOV,
 		function(v) return string.format("%d px", v) end, function(v)
 			Aim.FOV = v
 			persist()
 		end)
-	addSlider(tuningCard, 108, "Aim Speed", 0, 100, 1, Aim.Speed,
+	addSlider(tuningCard, 54, "Aim Speed", 0, 100, 1, Aim.Speed,
 		function(v) return string.format("%d%%", v) end, function(v)
 			Aim.Speed = v
 			persist()
 		end)
-	addSlider(tuningCard, 162, "Prediction", 0, 200, 5, Aim.Prediction,
+	addSlider(tuningCard, 108, "Prediction", 0, 200, 5, Aim.Prediction,
 		function(v) return string.format("%d ms", v) end, function(v)
 			Aim.Prediction = v
 			persist()
 		end)
-	addToggleRow(tuningCard, 212, "Visible Check", Aim.VisibleOnly, function(v)
+	addToggleRow(targetCard, 158, "Visible Check", Aim.VisibleOnly, function(v)
 		Aim.VisibleOnly = v
 		persist()
 	end)
-	addToggleRow(tuningCard, 262, "Автонаводка", Aim.AutoAim, function(v)
+	addToggleRow(tuningCard, 162, "Автонаводка", Aim.AutoAim, function(v)
 		Aim.AutoAim = v
 		if clearTarget and not v then clearTarget() end
 		persist()
@@ -3465,7 +3481,7 @@ do
 	textLabel({
 		Text = "FOV ring + ticks + lock reticle: always ON",
 		Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = GREEN,
-		TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(16, 308),
+		TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(16, 204),
 		Size = UDim2.new(1, -32, 0, 14), Parent = tuningCard,
 	})
 	local function refreshBind()
@@ -4147,6 +4163,7 @@ do
 		local padBot = (#extras > 0) and 10 or 0
 		local totalH = headH + extraH + padBot
 		local panel = glassPanel(scroll, UDim2.fromOffset(14, y), UDim2.new(1, -28, 0, totalH), 14, 0.88)
+		layout.cards[cfg.name] = panel
 		textLabel({
 			Text = cfg.name,
 			Font = Enum.Font.GothamBold,
@@ -5675,48 +5692,87 @@ end)
 --------------------------------------------------------------------
 -- Tab switching
 --------------------------------------------------------------------
-local function setTab(name)
-	homeScroll.Visible = (name == "Home")
-	featPage.Visible = (name == "Features")
-	visPage.Visible = (name == "Visuals")
-	if ESP.Page then ESP.Page.Visible = (name == "ESP") end
-	if Aim.Page then Aim.Page.Visible = (name == "Aim") end
-	if name ~= "Features" then overlay.Visible = false end
-	for n, t in pairs({ Home = tabHome, Features = tabFeat, Visuals = tabVis, ESP = tabEsp, Aim = tabAim }) do
-		local act = (n == name)
-		local bg = act and TAB_ACTIVE_BG or TAB_IDLE_BG
-		t.pill:SetAttribute("BaseBG", bg)
-		t.ind:SetAttribute("BaseBG", act and 0 or 1)
-		tween(t.pill, 0.3, { BackgroundTransparency = bg })
-		tween(t.ind, 0.3, { BackgroundTransparency = act and 0 or 1 })
-		if t.SetIconColor then
-			t.SetIconColor(act and WHITE or SUB)
-		else
-			tween(t.img, 0.3, { ImageColor3 = act and WHITE or SUB })
-		end
-	end
+-- Reuse the original cards and their handlers in a five-tab page layout.
+do
+    local definitions = {
+        Player = { {"Movement", {"Fly", "Noclip", "Click TP", "Freecam"}}, {"Look", {"Korblox + Headless", "Self Chams"}}, {"Effects", {"China Hat", "Jump Circle", "Trail"}} },
+        Visuals = { {"Players", {"Chams Controls", "Chams Color"}} },
+        Aim = { {"Aim Assist", {"Aim Main", "Aim Tuning"}}, {"Target", {"Aim Target"}} },
+        Camera = { {"Camera", {"Camera FOV", "Aspect Ratio"}} },
+        World = { {"Light", {"Lighting"}}, {"Sky", {"Skybox"}}, {"Graphics", {"Shaders", "Potato Grayscale", "Grayscale World"}} },
+    }
+    for mainName, sections in pairs(definitions) do
+        local page = new("Frame", { Name = mainName .. "Page", Position = UDim2.fromOffset(0, 54),
+            Size = UDim2.new(1, 0, 1, -58), BackgroundTransparency = 1, Visible = false, Parent = content })
+        layout.pages[mainName] = page
+        local scrolls, buttons = {}, {}
+        local function selectSection(name)
+            for n, sc in pairs(scrolls) do sc.Visible = n == name end
+            for n, btn in pairs(buttons) do
+                local active = n == name
+                local bg = active and 0.8 or 0.95
+                btn:SetAttribute("BaseBG", bg)
+                tween(btn, 0.25, {BackgroundTransparency = bg})
+                tween(btn, 0.25, {TextColor3 = active and WHITE or SUB})
+            end
+            if mainName == "Player" and name ~= "Movement" then overlay.Visible = false end
+        end
+        for i, section in ipairs(sections) do
+            local name, cards = section[1], section[2]
+            local scroll = new("ScrollingFrame", {Name = name .. "Scroll", Position = UDim2.fromOffset(0, 46),
+                Size = UDim2.new(1, 0, 1, -46), BackgroundTransparency = 1, BorderSizePixel = 0,
+                ScrollBarThickness = 2, ScrollBarImageColor3 = WHITE, Visible = false, Parent = page})
+            scrolls[name] = scroll
+            local y = 10
+            for _, cardName in ipairs(cards) do
+                local card = layout.cards[cardName]
+                assert(card, "Missing menu card: " .. cardName)
+                card.Parent = scroll
+                card.Position = UDim2.fromOffset(14, y)
+                y = y + card.Size.Y.Offset + 10
+            end
+            scroll.CanvasSize = UDim2.new(0, 0, 0, y + 12)
+            local button = new("TextButton", {Position = UDim2.fromOffset(14 + (i - 1) * 104, 8),
+                Size = UDim2.fromOffset(96, 30), BackgroundColor3 = WHITE, BackgroundTransparency = 0.95,
+                Text = name, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = SUB,
+                AutoButtonColor = false, BorderSizePixel = 0, Parent = page}, {corner(nil, 10)})
+            stroke(button, 0.75, 1)
+            buttons[name] = button
+            button.Activated:Connect(function() play("Tab"); ripple(button); selectSection(name) end)
+        end
+        new("Frame", {Position = UDim2.fromOffset(14, 43), Size = UDim2.new(1, -28, 0, 1),
+            BackgroundColor3 = WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0, Parent = page})
+        selectSection(sections[1][1])
+    end
+    Aim.Page = layout.pages.Aim
 end
-tabHome.btn.Activated:Connect(function()
-	play("Tab")
-	setTab("Home")
-end)
-tabFeat.btn.Activated:Connect(function()
-	play("Tab")
-	setTab("Features")
-end)
-tabVis.btn.Activated:Connect(function()
-	play("Tab")
-	setTab("Visuals")
-end)
-tabEsp.btn.Activated:Connect(function()
-	play("Tab")
-	setTab("ESP")
-end)
-tabAim.btn.Activated:Connect(function()
-	play("Tab")
-	setTab("Aim")
-end)
-setTab("Home")
+local function setTab(name)
+    homeScroll.Visible = false
+    featPage.Visible = false
+    visPage.Visible = false
+    if ESP.Page then ESP.Page.Visible = false end
+    for n, page in pairs(layout.pages) do page.Visible = (n == name) end
+    if name ~= "Player" then overlay.Visible = false end
+    for n, t in pairs({ Player = tabHome, Visuals = tabFeat, Aim = tabAim, Camera = tabVis, World = tabEsp }) do
+        local act = (n == name)
+        local bg = act and TAB_ACTIVE_BG or TAB_IDLE_BG
+        t.pill:SetAttribute("BaseBG", bg)
+        t.ind:SetAttribute("BaseBG", act and 0 or 1)
+        tween(t.pill, 0.3, { BackgroundTransparency = bg })
+        tween(t.ind, 0.3, { BackgroundTransparency = act and 0 or 1 })
+        if t.SetIconColor then t.SetIconColor(act and WHITE or SUB)
+        else tween(t.img, 0.3, { ImageColor3 = act and WHITE or SUB }) end
+    end
+end
+for name, tab in pairs({ Player = tabHome, Visuals = tabFeat, Aim = tabAim, Camera = tabVis, World = tabEsp }) do
+    tab.img.Size = UDim2.fromOffset(34, 34)
+    tab.img.Position = UDim2.fromScale(0.5, 0.39)
+    textLabel({Text = name, Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = SUB,
+        TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -13),
+        Size = UDim2.new(1, 0, 0, 11), Parent = tab.pill})
+    tab.btn.Activated:Connect(function() play("Tab"); setTab(name) end)
+end
+setTab("Player")
 --------------------------------------------------------------------
 -- Right block: skin preview (ViewportFrame) + pinch / wheel zoom
 -- * keeps Humanoid, clothing, accessories and effects (only scripts/sounds/tools removed)
