@@ -827,7 +827,7 @@ end
 -- Content Panel (inside Main)
 --------------------------------------------------------------------
 local content = glassPanel(main, UDim2.fromOffset(14, 14), UDim2.fromOffset(CONTENT_W, H - 28), 18, 0.9)
-local layout = { cards = {}, pages = {} }
+local layout = { cards = {}, pages = {}, sections = {} }
 local closeBtn
 local homeScroll
 do
@@ -847,15 +847,19 @@ do
 	if not okFont then
 		titleLbl.Font = Enum.Font.GothamSemibold
 	end
-	local searchPill = glassPanel(content, UDim2.new(1, -190, 0, 12), UDim2.fromOffset(136, 28), 10, 0.88)
-	textLabel({
-		Text = "Search features...",
-		Font = Enum.Font.Gotham,
-		TextSize = 11,
-		TextColor3 = Color3.fromRGB(120, 126, 138),
-		Position = UDim2.fromOffset(10, 0),
-		Size = UDim2.new(1, -14, 1, 0),
-		Parent = searchPill,
+	local searchPill = glassPanel(content, UDim2.new(1, -224, 0, 12), UDim2.fromOffset(170, 28), 10, 0.88)
+	layout.searchInput = new("TextBox", {
+		Name = "FeatureSearch", Text = "", PlaceholderText = "Search functions...",
+		PlaceholderColor3 = Color3.fromRGB(120, 126, 138), ClearTextOnFocus = false,
+		Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = TEXT,
+		TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -37, 1, 0), Parent = searchPill,
+	})
+	layout.searchClear = new("TextButton", {
+		Name = "ClearSearch", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -5, 0.5, 0),
+		Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1, Text = "×",
+		Font = Enum.Font.GothamMedium, TextSize = 18, TextColor3 = SUB,
+		AutoButtonColor = false, Visible = false, Parent = searchPill,
 	})
 	closeBtn = new("TextButton", {
 		AnchorPoint = Vector2.new(1, 0),
@@ -5670,6 +5674,7 @@ do
         end
         new("Frame", {Position = UDim2.fromOffset(14, 43), Size = UDim2.new(1, -28, 0, 1),
             BackgroundColor3 = WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0, Parent = page})
+        layout.sections[mainName] = { select = selectSection, scrolls = scrolls }
         selectSection(sections[1][1])
     end
     Aim.Page = layout.pages.Aim
@@ -5693,14 +5698,153 @@ local function setTab(name)
     end
 end
 for name, tab in pairs({ Home = tabLanding, Player = tabHome, Visuals = tabFeat, Aim = tabAim, Camera = tabVis, World = tabEsp }) do
-    tab.img.Size = UDim2.fromOffset(27, 27)
-    tab.img.Position = UDim2.fromScale(0.5, 0.38)
-    textLabel({Text = name, Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = SUB,
-        TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -13),
-        Size = UDim2.new(1, 0, 0, 11), Parent = tab.pill})
-    tab.btn.Activated:Connect(function() play("Tab"); setTab(name) end)
+    tab.img.Size = UDim2.fromOffset(34, 34)
+    tab.img.Position = UDim2.fromScale(0.5, 0.5)
+    tab.btn.Activated:Connect(function()
+        play("Tab")
+        if layout.clearSearch then layout.clearSearch() end
+        setTab(name)
+    end)
 end
 setTab("Home")
+--------------------------------------------------------------------
+-- Feature search: the results navigate to the existing controls.
+--------------------------------------------------------------------
+do
+    local entries = {
+        {"Fly", "Player", "Movement", "Fly", "flight fly speed полет полёт скорость"},
+        {"Flight speed", "Player", "Movement", "Fly", "fly speed скорость полета"},
+        {"Noclip", "Player", "Movement", "Noclip", "walls проход сквозь стены"},
+        {"Click TP", "Player", "Movement", "Click TP", "teleport телепорт"},
+        {"Freecam", "Player", "Movement", "Freecam", "camera waypoint mark камера телепорт"},
+        {"Korblox + Headless", "Player", "Look", "Korblox + Headless", "avatar skin аватар голова"},
+        {"Self Chams", "Player", "Look", "Self Chams", "self color подсветка персонажа"},
+        {"Self Chams Mode", "Player", "Look", "Self Chams", "forcefield flat chromatic"},
+        {"China Hat", "Player", "Effects", "China Hat", "hat rainbow шляпа радуга"},
+        {"Jump Circle", "Player", "Effects", "Jump Circle", "jump прыжок круг"},
+        {"Trail", "Player", "Effects", "Trail", "ribbon rainbow ground след шлейф"},
+        {"Trail Lifetime", "Player", "Effects", "Trail", "duration длительность следа"},
+        {"Player Chams", "Visuals", "Players", "Chams Controls", "esp wallhack игроки подсветка"},
+        {"NPC Chams", "Visuals", "Players", "Chams Controls", "esp npc нпс подсветка"},
+        {"Chams Color Mode", "Visuals", "Players", "Chams Color", "rainbow visibility hp static цвет видимость здоровье"},
+        {"Aim Assist", "Aim", "Aim Assist", "Aim Main", "aim автонаводка прицел наводка"},
+        {"Mouse bind", "Aim", "Aim Assist", "Aim Main", "aim bind mouse клавиша кнопка мыши"},
+        {"Автонаводка", "Aim", "Aim Assist", "Aim Tuning", "aim auto aim автонаводка", 162},
+        {"Aim Speed", "Aim", "Aim Assist", "Aim Tuning", "aim скорость наведения", 54},
+        {"Prediction", "Aim", "Aim Assist", "Aim Tuning", "aim prediction упреждение", 108},
+        {"Target Part", "Aim", "Target", "Aim Target", "aim target head torso цель голова", 54},
+        {"FOV Radius", "Aim", "Target", "Aim Target", "aim fov радиус прицел", 96},
+        {"Visible Check", "Aim", "Target", "Aim Target", "aim visibility видимость проверка", 158},
+        {"Camera FOV", "Camera", "Camera", "Camera FOV", "camera обзор камера fov"},
+        {"Aspect Ratio", "Camera", "Camera", "Aspect Ratio", "aspect stretch растяжка камера"},
+        {"Fullbright", "World", "Light", "Lighting", "light освещение яркость"},
+        {"Фиксированное время", "World", "Light", "Lighting", "time fixed время суток"},
+        {"Skybox", "World", "Sky", "Skybox", "sky небо"},
+        {"Shaders", "World", "Graphics", "Shaders", "shader шейдеры графика"},
+        {"Potato Grayscale", "World", "Graphics", "Potato Grayscale", "fps boost фпс буст графика оптимизация"},
+        {"Grayscale World", "World", "Graphics", "Grayscale World", "grayscale black white черно белый мир"},
+    }
+    -- string.lower only handles ASCII in Luau; normalize Cyrillic capitals too.
+    local function normalize(value)
+        value = string.lower(value)
+        local out = {}
+        for _, code in utf8.codes(value) do
+            if code >= 0x410 and code <= 0x42F then code = code + 0x20
+            elseif code == 0x401 then code = 0x451 end
+            table.insert(out, utf8.char(code))
+        end
+        return table.concat(out):gsub("%s+", " "):match("^%s*(.-)%s*$")
+    end
+    local view = new("Frame", {Name = "SearchResults", Position = UDim2.fromOffset(0, 54),
+        Size = UDim2.new(1, 0, 1, -58), BackgroundColor3 = GLASS, BackgroundTransparency = 0.03,
+        BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = content}, {corner(nil, 14)})
+    local header = textLabel({Text = "", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = SUB,
+        Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 20), ZIndex = 31, Parent = view})
+    local empty = textLabel({Text = "Nothing found · try another name", Font = Enum.Font.Gotham,
+        TextSize = 12, TextColor3 = SUB, TextXAlignment = Enum.TextXAlignment.Center,
+        Position = UDim2.fromOffset(12, 65), Size = UDim2.new(1, -24, 0, 28),
+        Visible = false, ZIndex = 31, Parent = view})
+    local results = new("ScrollingFrame", {Name = "ResultsList", Position = UDim2.fromOffset(0, 36),
+        Size = UDim2.new(1, 0, 1, -36), BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollBarThickness = 3, ScrollBarImageColor3 = WHITE, CanvasSize = UDim2.new(),
+        ZIndex = 31, Parent = view})
+    local rows = {}
+    local function openResult(entry)
+        play("Click")
+        layout.clearSearch()
+        setTab(entry[2])
+        local section = layout.sections[entry[2]]
+        section.select(entry[3])
+        local card, scroll = layout.cards[entry[4]], section.scrolls[entry[3]]
+        task.defer(function()
+            if not card.Parent or not scroll.Parent then return end
+            local y = card.Position.Y.Offset + (entry[6] or 0) - 10
+            local maxY = math.max(0, scroll.CanvasSize.Y.Offset - scroll.AbsoluteSize.Y)
+            scroll.CanvasPosition = Vector2.new(0, math.clamp(y, 0, maxY))
+            local pulse = stroke(card, 0.15, 2, GREEN)
+            tween(pulse, 0.9, {Transparency = 1})
+            Debris:AddItem(pulse, 1)
+            if entry[1] == "Flight speed" then overlay.Visible = true end
+        end)
+    end
+    for _, entry in ipairs(entries) do
+        local row = new("TextButton", {Size = UDim2.new(1, -28, 0, 48), BackgroundColor3 = WHITE,
+            BackgroundTransparency = 0.94, BorderSizePixel = 0, AutoButtonColor = false,
+            Text = "", Visible = false, ZIndex = 32, Parent = results}, {corner(nil, 10)})
+        stroke(row, 0.8, 1)
+        textLabel({Text = entry[1], Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = WHITE,
+            Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -45, 0, 18), ZIndex = 33, Parent = row})
+        textLabel({Text = entry[2] .. "  /  " .. entry[3], Font = Enum.Font.Gotham, TextSize = 10,
+            TextColor3 = SUB, Position = UDim2.fromOffset(12, 26),
+            Size = UDim2.new(1, -45, 0, 15), ZIndex = 33, Parent = row})
+        textLabel({Text = "›", Font = Enum.Font.GothamMedium, TextSize = 20, TextColor3 = SUB,
+            TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(24, 28), ZIndex = 33, Parent = row})
+        row.Activated:Connect(function() openResult(entry) end)
+        table.insert(rows, {button = row, entry = entry,
+            terms = normalize(entry[1] .. " " .. entry[2] .. " " .. entry[3] .. " " .. entry[5])})
+    end
+    local function updateSearch()
+        local query = normalize(layout.searchInput.Text)
+        local active = query ~= ""
+        layout.searchClear.Visible = active
+        view.Visible = active
+        if not active then return end
+        local count = 0
+        for _, row in ipairs(rows) do
+            local found = true
+            for word in string.gmatch(query, "%S+") do
+                if not string.find(row.terms, word, 1, true) then found = false; break end
+            end
+            row.button.Visible = found
+            if found then
+                row.button.Position = UDim2.fromOffset(14, count * 54 + 2)
+                count += 1
+            end
+        end
+        header.Text = count .. (count == 1 and " result" or " results")
+        empty.Visible = count == 0
+        results.CanvasSize = UDim2.fromOffset(0, count * 54 + 8)
+        results.CanvasPosition = Vector2.zero
+    end
+    layout.clearSearch = function()
+        layout.searchInput.Text = ""
+        layout.searchInput:ReleaseFocus()
+    end
+    layout.searchClear.Activated:Connect(function() play("Click"); layout.clearSearch() end)
+    bind(layout.searchInput.FocusLost, function(enterPressed)
+        if enterPressed and view.Visible then
+            for _, row in ipairs(rows) do
+                if row.button.Visible then openResult(row.entry); break end
+            end
+        end
+    end)
+    bind(layout.searchInput:GetPropertyChangedSignal("Text"), updateSearch)
+    bind(UIS.InputBegan, function(input)
+        if input.KeyCode == Enum.KeyCode.Escape and layout.searchInput:IsFocused() then layout.clearSearch() end
+    end)
+    updateSearch()
+end
 --------------------------------------------------------------------
 -- Right block: skin preview (ViewportFrame) + pinch / wheel zoom
 -- * keeps Humanoid, clothing, accessories and effects (only scripts/sounds/tools removed)
