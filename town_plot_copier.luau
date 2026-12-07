@@ -14,7 +14,6 @@ local active = true
 local busy = false
 local cancel = false
 local connections = {}
-local MAX_PARTS = 500
 local DELAY_PER_PART = 0.12
 
 local function connect(signal, fn)
@@ -297,7 +296,6 @@ connect(startButton.Activated, function()
     if not root or not humanoid then setStatus("Персонаж не найден."); return end
     local parts, skipped, origin = snapshot(source)
     if #parts == 0 then setStatus("Нет поддерживаемых блоков; пропущено: " .. skipped); return end
-    if #parts > MAX_PARTS then setStatus("Слишком много блоков: " .. #parts .. ". Лимит этой версии: " .. MAX_PARTS); return end
     local floor = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
     local offset = floor - origin
     local stagingCF = CFrame.new(root.Position + Vector3.new(0, 3, 0))
