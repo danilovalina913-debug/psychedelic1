@@ -4,7 +4,6 @@
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
 local me = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
 if env.PsyPlotCopier and env.PsyPlotCopier.Destroy then
@@ -48,7 +47,7 @@ local gui = create("ScreenGui", {
     IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, getGuiParent())
 local window = create("Frame", {
-    Size = UDim2.fromOffset(440, 330), Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(440, 365), Position = UDim2.fromScale(0.5, 0.5),
     AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(16, 17, 23),
     BorderSizePixel = 0, Active = true,
 }, gui)
@@ -90,13 +89,14 @@ padding.Parent = input
 local hint = text(window, "Встань в центре своего участка, куда поставить копию.\nСоздай участок и возьми BTools в руки.", UDim2.fromOffset(20, 143), UDim2.new(1, -40, 0, 40), 11, Color3.fromRGB(158, 165, 181))
 hint.TextWrapped = true
 hint.TextYAlignment = Enum.TextYAlignment.Top
-local startButton = button("COPY TO MY PLOT", UDim2.fromOffset(20, 194), UDim2.new(0.65, -24, 0, 38), Color3.fromRGB(86, 138, 109))
-local stopButton = button("STOP", UDim2.new(0.65, 8, 0, 194), UDim2.new(0.35, -28, 0, 38), Color3.fromRGB(64, 50, 58))
+local startButton = button("COPY TO MY PLOT", UDim2.fromOffset(20, 194), UDim2.new(0.5, -24, 0, 38), Color3.fromRGB(86, 138, 109))
+local testButton = button("TEST", UDim2.new(0.5, 4, 0, 194), UDim2.new(0.25, -12, 0, 38), Color3.fromRGB(50, 59, 77))
+local stopButton = button("STOP", UDim2.new(0.75, 4, 0, 194), UDim2.new(0.25, -24, 0, 38), Color3.fromRGB(64, 50, 58))
 local bar = create("Frame", {Position = UDim2.fromOffset(20, 244), Size = UDim2.new(1, -40, 0, 5), BackgroundColor3 = Color3.fromRGB(40, 43, 54), BorderSizePixel = 0}, window)
 rounded(bar, 3)
 local fill = create("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(118, 211, 151), BorderSizePixel = 0}, bar)
 rounded(fill, 3)
-local status = text(window, "Готово. Копируй постройки с разрешения автора.", UDim2.fromOffset(20, 256), UDim2.new(1, -40, 0, 49), 11, Color3.fromRGB(170, 177, 191))
+local status = text(window, "Готово. Копируй постройки с разрешения автора.", UDim2.fromOffset(20, 256), UDim2.new(1, -40, 0, 84), 11, Color3.fromRGB(170, 177, 191))
 status.TextWrapped = true
 status.TextYAlignment = Enum.TextYAlignment.Top
 local function setStatus(message)
@@ -193,12 +193,47 @@ local function call(endpoint, action, ...)
     if not ok then error("F3X " .. action .. ": " .. tostring(result)) end
     return result
 end
-local function makePart(endpoint, parent, item, targetCF)
-    local part = call(endpoint, "CreatePart", item.kind, targetCF, parent)
-    if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not part:IsDescendantOf(parent) then
-        error("Сервер не создал блок. Проверь BTools, разрешения и границы участка.")
+-- A successful InvokeServer may return before the part's parent replicates.
+local function waitUntil(check, seconds)
+    local deadline = os.clock() + seconds
+    repeat
+        if check() then return true end
+        task.wait(0.1)
+    until os.clock() >= deadline
+    return check()
+end
+local function removeCreated(endpoint, part)
+    if not part or not part.Parent then return false end
+    local ok = pcall(call, endpoint, "Remove", {part})
+    return ok and waitUntil(function() return part.Parent == nil end, 1.5)
+end
+local function createAtStagingPoint(endpoint, parent, kind, stagingCF)
+    -- Creating at the player's position avoids rejecting the initial 4x1x2
+    -- part just because the copied part's target centre is near the plot edge.
+    local part = call(endpoint, "CreatePart", kind, stagingCF, parent)
+    if typeof(part) ~= "Instance" or not part:IsA("BasePart") then
+        error("CreatePart вернул " .. typeof(part) .. " (тип=" .. kind .. "). Нажми TEST и пришли результат.")
     end
-    call(endpoint, "SyncResize", {{Part = part, CFrame = targetCF, Size = item.size}})
+    if not waitUntil(function() return part:IsDescendantOf(parent) end, 3) then
+        error("Созданный блок не появился в Build за 3 сек. Проверь синхронизацию/StreamingEnabled.")
+    end
+    return part
+end
+local function makePart(endpoint, parent, item, targetCF, stagingCF)
+    local part = createAtStagingPoint(endpoint, parent, item.kind, stagingCF)
+    local resizeOK, resizeError = pcall(call, endpoint, "SyncResize", {{Part = part, CFrame = targetCF, Size = item.size}})
+    local confirmed = resizeOK and waitUntil(function()
+        return part.Parent and (part.Position - targetCF.Position).Magnitude < 0.15
+            and (part.Size - item.size).Magnitude < 0.15
+            and part.CFrame.LookVector:Dot(targetCF.LookVector) > 0.999
+            and part.CFrame.UpVector:Dot(targetCF.UpVector) > 0.999
+    end, 2.5)
+    if not confirmed then
+        local removed = removeCreated(endpoint, part)
+        local detail = resizeOK and "сервер не подтвердил размер/позицию за 2.5 сек" or tostring(resizeError)
+        error("SyncResize: " .. detail .. ". Возможно, блок не помещается в участке. " ..
+            (removed and "Тестовый блок удалён." or "Проверь лишний блок рядом с собой."))
+    end
     call(endpoint, "SyncColor", {{Part = part, Color = item.color, UnionColoring = false}})
     call(endpoint, "SyncMaterial", {{Part = part, Material = item.material, Transparency = item.transparency, Reflectance = item.reflectance}})
     call(endpoint, "SyncCollision", {{Part = part, CanCollide = item.collide}})
@@ -216,6 +251,32 @@ local function makePart(endpoint, parent, item, targetCF)
     return failedTextures
 end
 
+connect(testButton.Activated, function()
+    if busy then setStatus("Дождись остановки текущего действия."); return end
+    local destination, destError = findArea(me.Name)
+    if not destination then setStatus("Участок: " .. destError); return end
+    local endpoint = findTool()
+    if not endpoint then setStatus("TEST: не найден SyncAPI в BTools, которые сейчас в руках."); return end
+    local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+    if not root then setStatus("TEST: персонаж не найден."); return end
+    local stage = CFrame.new(root.Position + Vector3.new(0, 3, 0))
+    busy, cancel = true, false
+    setStatus("TEST: создаю один обычный блок рядом с тобой и затем удалю его…")
+    task.spawn(function()
+        local ok, result = pcall(createAtStagingPoint, endpoint, destination, "Normal", stage)
+        local removed = false
+        if ok then removed = removeCreated(endpoint, result) end
+        busy = false
+        if not active then return end
+        if not ok then
+            setStatus("TEST: " .. tostring(result))
+        elseif removed then
+            setStatus("TEST OK: блок создан и удалён. Можно нажать COPY.")
+        else
+            setStatus("TEST: блок создан, но удаление не подтверждено. Удали его вручную рядом с собой.")
+        end
+    end)
+end)
 connect(stopButton.Activated, function()
     if busy then cancel = true; setStatus("Остановка после текущего блока…") end
 end)
@@ -239,6 +300,7 @@ connect(startButton.Activated, function()
     if #parts > MAX_PARTS then setStatus("Слишком много блоков: " .. #parts .. ". Лимит этой версии: " .. MAX_PARTS); return end
     local floor = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
     local offset = floor - origin
+    local stagingCF = CFrame.new(root.Position + Vector3.new(0, 3, 0))
     busy, cancel = true, false
     fill.Size = UDim2.fromScale(0, 1)
     setStatus("Копирую " .. #parts .. " блоков. Не убирай BTools из рук.")
@@ -250,7 +312,7 @@ connect(startButton.Activated, function()
             if not endpoint:IsDescendantOf(me.Character or me) or not destination.Parent then
                 fatal = "BTools убраны или участок исчез."; break
             end
-            local ok, result = pcall(makePart, endpoint, destination, item, CFrame.new(offset) * item.cf)
+            local ok, result = pcall(makePart, endpoint, destination, item, CFrame.new(offset) * item.cf, stagingCF)
             if not ok then fatal = tostring(result); break end
             done += 1; failedTextures += result
             if active then
@@ -262,7 +324,7 @@ connect(startButton.Activated, function()
         busy = false
         if not active then return end
         if fatal then
-            setStatus("Остановлено на " .. done .. "/" .. #parts .. ". " .. fatal .. " Частичная постройка осталась на участке.")
+            setStatus("Остановлено на " .. done .. "/" .. #parts .. ". " .. fatal .. (done > 0 and " Частичная копия осталась." or ""))
         elseif cancel then
             setStatus("Остановлено: " .. done .. "/" .. #parts .. ". Уже созданные блоки остались на участке.")
         else
