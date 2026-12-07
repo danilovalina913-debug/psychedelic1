@@ -46,7 +46,7 @@ local gui = create("ScreenGui", {
     IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, getGuiParent())
 local window = create("Frame", {
-    Size = UDim2.fromOffset(440, 365), Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(440, 390), Position = UDim2.fromScale(0.5, 0.5),
     AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(16, 17, 23),
     BorderSizePixel = 0, Active = true,
 }, gui)
@@ -85,19 +85,27 @@ rounded(input, 9)
 local padding = Instance.new("UIPadding")
 padding.PaddingLeft = UDim.new(0, 12)
 padding.Parent = input
-local hint = text(window, "Встань в центре своего участка, куда поставить копию.\nСоздай участок и возьми BTools в руки.", UDim2.fromOffset(20, 143), UDim2.new(1, -40, 0, 40), 11, Color3.fromRGB(158, 165, 181))
+local startLabel = text(window, "НАЧАТЬ С НОМЕРА (продолжение после остановки)", UDim2.fromOffset(20, 116), UDim2.new(1, -40, 0, 14), 10, Color3.fromRGB(158, 165, 181))
+local startBox = create("TextBox", {
+    Position = UDim2.fromOffset(20, 130), Size = UDim2.fromOffset(84, 26), BackgroundColor3 = Color3.fromRGB(27, 29, 38),
+    BorderSizePixel = 0, Font = Enum.Font.Gotham, TextSize = 12, Text = "1", PlaceholderText = "1",
+    TextColor3 = Color3.fromRGB(226, 230, 240), ClearTextOnFocus = false,
+}, window)
+rounded(startBox, 6)
+local clearButton = button("CLEAR MY PLOT", UDim2.new(0.62, 6, 0, 130), UDim2.new(0.38, -20, 0, 26), Color3.fromRGB(66, 46, 52))
+local hint = text(window, "Встань в центре участка и возьми BTools.\nЕсли копия оборвалась — впиши номер блока в поле выше и нажми COPY снова.", UDim2.fromOffset(20, 162), UDim2.new(1, -40, 0, 34), 11, Color3.fromRGB(158, 165, 181))
 hint.TextWrapped = true
 hint.TextYAlignment = Enum.TextYAlignment.Top
-local startButton = button("COPY TO MY PLOT", UDim2.fromOffset(20, 194), UDim2.new(0.5, -24, 0, 38), Color3.fromRGB(86, 138, 109))
-local testButton = button("TEST", UDim2.new(0.5, 4, 0, 194), UDim2.new(0.25, -12, 0, 38), Color3.fromRGB(50, 59, 77))
-local stopButton = button("STOP", UDim2.new(0.75, 4, 0, 194), UDim2.new(0.25, -24, 0, 38), Color3.fromRGB(64, 50, 58))
-local bar = create("Frame", {Position = UDim2.fromOffset(20, 244), Size = UDim2.new(1, -40, 0, 5), BackgroundColor3 = Color3.fromRGB(40, 43, 54), BorderSizePixel = 0}, window)
+local startButton = button("COPY TO MY PLOT", UDim2.fromOffset(20, 202), UDim2.new(0.5, -24, 0, 36), Color3.fromRGB(86, 138, 109))
+local testButton = button("TEST", UDim2.new(0.5, 4, 0, 202), UDim2.new(0.25, -12, 0, 36), Color3.fromRGB(50, 59, 77))
+local stopButton = button("STOP", UDim2.new(0.75, 4, 0, 202), UDim2.new(0.25, -24, 0, 36), Color3.fromRGB(64, 50, 58))
+local bar = create("Frame", {Position = UDim2.fromOffset(20, 246), Size = UDim2.new(1, -40, 0, 5), BackgroundColor3 = Color3.fromRGB(40, 43, 54), BorderSizePixel = 0}, window)
 rounded(bar, 3)
 local fill = create("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(118, 211, 151), BorderSizePixel = 0}, bar)
 rounded(fill, 3)
-local logButton = button("DEBUG", UDim2.fromOffset(20, 322), UDim2.new(0.4, -24, 0, 26), Color3.fromRGB(44, 47, 59))
-local copyLogButton = button("COPY LOG", UDim2.new(0.4, 0, 0, 322), UDim2.new(0.6, -20, 0, 26), Color3.fromRGB(44, 47, 59))
-local status = text(window, "Готово. Копируй постройки с разрешения автора.", UDim2.fromOffset(20, 256), UDim2.new(1, -40, 0, 62), 11, Color3.fromRGB(170, 177, 191))
+local logButton = button("DEBUG", UDim2.fromOffset(20, 348), UDim2.new(0.4, -24, 0, 26), Color3.fromRGB(44, 47, 59))
+local copyLogButton = button("COPY LOG", UDim2.new(0.4, 0, 0, 348), UDim2.new(0.6, -20, 0, 26), Color3.fromRGB(44, 47, 59))
+local status = text(window, "Готово. Копируй постройки с разрешения автора.", UDim2.fromOffset(20, 286), UDim2.new(1, -40, 0, 56), 11, Color3.fromRGB(170, 177, 191))
 status.TextWrapped = true
 status.TextYAlignment = Enum.TextYAlignment.Top
 local function setStatus(message)
@@ -164,12 +172,23 @@ local function partKind(part)
     if part.Shape == Enum.PartType.Block then return "Normal" end
     return nil
 end
-local function snapshot(build)
+-- Town marks plot-owned parts with attributes; anything else in Build is
+-- scanned but never modified or deleted.
+local function isPlotPart(part)
+    if part:GetAttribute("PlotId") ~= nil or part:GetAttribute("Plot") ~= nil then return true end
+    if part:GetAttribute("Owner") ~= nil or part:GetAttribute("OwnerId") ~= nil then return true end
+    local marker = part:FindFirstChild("PlotId") or part:FindFirstChild("Plot")
+    if marker and marker:IsA("Folder") then return true end
+    return false
+end
+local function scanBuild(build)
     local parts, skipped, mins, maxs = {}, 0, nil, nil
-    local skipKinds = {}
-    for _, part in ipairs(build:GetDescendants()) do
+    local skipKinds, marked = {}, 0
+    for index, part in ipairs(build:GetDescendants()) do
         if part:IsA("BasePart") then
             local kind = partKind(part)
+            local own = isPlotPart(part)
+            if own then marked += 1 end
             if not kind or part:FindFirstChildOfClass("SpecialMesh") then
                 skipped += 1
                 if not skipKinds[part.ClassName] then skipKinds[part.ClassName] = 0 end
@@ -186,7 +205,7 @@ local function snapshot(build)
                 end
                 table.insert(parts, {kind = kind, cf = cf, size = size, color = part.Color,
                     material = part.Material, transparency = part.Transparency, reflectance = part.Reflectance,
-                    collide = part.CanCollide, decals = decals})
+                    collide = part.CanCollide, decals = decals, id = index, instance = part})
                 for x = -1, 1, 2 do for y = -1, 1, 2 do for z = -1, 1, 2 do
                     local point = cf:PointToWorldSpace(Vector3.new(size.X*x/2, size.Y*y/2, size.Z*z/2))
                     if not mins then mins, maxs = point, point else
@@ -203,8 +222,8 @@ local function snapshot(build)
         table.sort(kinds)
         log("Пропущено (" .. skipped .. "): " .. table.concat(kinds, ", "))
     end
-    if not mins then return parts, skipped, nil, kinds end
-    return parts, skipped, Vector3.new((mins.X + maxs.X)/2, mins.Y, (mins.Z + maxs.Z)/2), kinds
+    if not mins then return parts, skipped, nil, kinds, marked end
+    return parts, skipped, Vector3.new((mins.X + maxs.X)/2, mins.Y, (mins.Z + maxs.Z)/2), kinds, marked
 end
 -- Keeps the raw F3X responses. Town can refuse a request by returning nil
 -- instead of raising an error, so the reason has to be recorded, not guessed.
@@ -258,31 +277,29 @@ local function tryCreateAtStagingPoint(endpoint, parent, kind, stagingCF)
     end
     return part
 end
--- Some requests are refused individually (Town ignores e.g. Cylinder), while a
--- different shape of the same size still works. Retry, then fall back to a block
--- so one unsupported shape cannot abort the whole copy.
-local function createAtStagingPoint(endpoint, parent, kind, stagingCF)
-    local attempts = {kind, kind, "Normal", "Normal"}
+-- A refusal does not say why: Town returns nil both when a shape is ignored and
+-- when the plot is full or the requests come too fast. Retry with growing delays
+-- so a temporary refusal does not abort a copy.
+local RETRY_DELAYS = {0.4, 1, 2}
+local function createAtStagingPoint(endpoint, parent, kind, stagingCF, retries)
     local firstError
-    for index, attemptKind in ipairs(attempts) do
-        local part, err = tryCreateAtStagingPoint(endpoint, parent, attemptKind, stagingCF)
+    local extra = retries or #RETRY_DELAYS
+    for index = 0, extra do
+        if index > 0 then task.wait(RETRY_DELAYS[index] or 2) end
+        local part, err = tryCreateAtStagingPoint(endpoint, parent, kind, stagingCF)
         if part then
-            if attemptKind ~= kind then
-                log("Тип " .. kind .. " не создаётся сервером, заменил обычным блоком.")
-                return part, kind
-            end
-            return part, nil
+            if index > 0 then log("Блок создан с попытки " .. (index + 1) .. ".") end
+            return part
         end
         firstError = firstError or err
         log(string.format("%s (попытка %d), CFrame=(%.1f, %.1f, %.1f)",
-            err, index, stagingCF.Position.X, stagingCF.Position.Y, stagingCF.Position.Z))
-        task.wait(0.35)
+            err, index + 1, stagingCF.Position.X, stagingCF.Position.Y, stagingCF.Position.Z))
     end
     log(describeEnvironment(parent))
-    error("Не удалось создать блок. Первая причина: " .. tostring(firstError) .. ". Открой DEBUG.")
+    error(tostring(firstError) .. ". Сервер отказал " .. (extra + 1) .. " раза подряд.")
 end
 local function makePart(endpoint, parent, item, targetCF, stagingCF)
-    local part, remappedFrom = createAtStagingPoint(endpoint, parent, item.kind, stagingCF)
+    local part = createAtStagingPoint(endpoint, parent, item.kind, stagingCF)
     local resizeOK, resizeError = pcall(call, endpoint, "SyncResize", {{Part = part, CFrame = targetCF, Size = item.size}})
     local function isPlaced()
         return part.Parent and (part.Position - targetCF.Position).Magnitude < 0.15
@@ -316,7 +333,7 @@ local function makePart(endpoint, parent, item, targetCF, stagingCF)
         end)
         if not ok then failedTextures += 1 end
     end
-    return failedTextures, remappedFrom
+    return failedTextures
 end
 
 local debugPanel
@@ -350,6 +367,45 @@ connect(copyLogButton.Activated, function()
     if setclipboard then pcall(setclipboard, value) end
     setStatus("Лог скопирован в буфер и выведен в консоль (F9).")
 end)
+-- Deletes only parts that belong to the local plot, leaving Town's own plot
+-- furniture (ground, fences) untouched.
+local function isOwnPlotPart(part, destination)
+    return part:IsDescendantOf(destination) and isPlotPart(part)
+end
+connect(clearButton.Activated, function()
+    if busy then setStatus("Дождись остановки текущего действия."); return end
+    local destination, destError = findArea(me.Name)
+    if not destination then setStatus("Участок: " .. destError); return end
+    local endpoint = findTool()
+    if not endpoint then setStatus("Возьми Building Tools в руки."); return end
+    local victims = {}
+    for _, part in ipairs(destination:GetDescendants()) do
+        if part:IsA("BasePart") and isOwnPlotPart(part, destination) then table.insert(victims, part) end
+    end
+    if #victims == 0 then
+        setStatus("Не нашёл блоков своего участка. Возможно, у них другой признак владельца — тогда удаляй вручную.")
+        return
+    end
+    busy, cancel = true, false
+    log("CLEAR: блоков к удалению " .. #victims)
+    setStatus("Удаляю " .. #victims .. " блоков своего участка…")
+    task.spawn(function()
+        local removed, failed = 0, 0
+        for index, part in ipairs(victims) do
+            if cancel or not active then break end
+            if part.Parent then
+                if removeCreated(endpoint, part) then removed += 1 else failed += 1 end
+            end
+            if active and index % 10 == 0 then
+                setStatus(string.format("Удалено: %d / %d", index, #victims))
+            end
+            task.wait(0.05)
+        end
+        busy = false
+        if not active then return end
+        setStatus(string.format("Удалено: %d. Не удалось: %d.", removed, failed))
+    end)
+end)
 connect(testButton.Activated, function()
     if busy then setStatus("Дождись остановки текущего действия."); return end
     local destination, destError = findArea(me.Name)
@@ -369,7 +425,7 @@ connect(testButton.Activated, function()
         local working, broken, leftovers = {}, {}, 0
         for _, kind in ipairs({"Normal", "Wedge", "Corner", "Truss", "Cylinder", "Ball"}) do
             if not active or cancel then break end
-            local ok, part = pcall(tryCreateAtStagingPoint, endpoint, destination, kind, stage)
+            local ok, part = pcall(createAtStagingPoint, endpoint, destination, kind, stage, 0)
             if ok and part then
                 table.insert(working, kind)
                 if not removeCreated(endpoint, part) then leftovers += 1 end
@@ -406,45 +462,49 @@ connect(startButton.Activated, function()
     local root = character and character:FindFirstChild("HumanoidRootPart")
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     if not root or not humanoid then setStatus("Персонаж не найден."); return end
-    local parts, skipped, origin, skipKinds = snapshot(source)
+    local parts, skipped, origin, skipKinds, marked = scanBuild(source)
     if #parts == 0 then setStatus("Нет поддерживаемых блоков; пропущено: " .. skipped); return end
+    local startIndex = math.clamp(tonumber(startBox.Text) or 1, 1, math.max(#parts, 1))
     local floor = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
     local offset = floor - origin
     local stagingCF = CFrame.new(root.Position + Vector3.new(0, 3, 0))
     busy, cancel = true, false
     fill.Size = UDim2.fromScale(0, 1)
-    setStatus("Копирую " .. #parts .. " блоков. Не убирай BTools из рук.")
+    setStatus(string.format("Копирую блоки %d–%d из %d. Не убирай BTools.", startIndex, #parts, #parts))
+    log("COPY: с блока " .. startIndex .. " из " .. #parts .. "; пропущено " .. skipped
+        .. "; блоков с признаком владельца в источнике: " .. marked)
     task.spawn(function()
-        local done, failedTextures, remapped = 0, 0, 0
-        local remappedKinds, fatal = {}, nil
-        for _, item in ipairs(parts) do
+        local done, failedTextures, remappedNow = 0, 0, 0
+        local fatal, lastId
+        for index = startIndex, #parts do
+            local item = parts[index]
             if cancel or not active then break end
             if not endpoint:IsDescendantOf(me.Character or me) or not destination.Parent then
                 fatal = "BTools убраны или участок исчез."; break
             end
-            local ok, result, fromKind = pcall(makePart, endpoint, destination, item, CFrame.new(offset) * item.cf, stagingCF)
+            local ok, result = pcall(makePart, endpoint, destination, item, CFrame.new(offset) * item.cf, stagingCF)
             if not ok then fatal = tostring(result); break end
+            lastId = index
             done += 1; failedTextures += result
-            if fromKind then remapped += 1; remappedKinds[fromKind] = true end
             if active then
-                fill.Size = UDim2.fromScale(done / #parts, 1)
-                setStatus(string.format("Блоков: %d / %d · пропущено: %d · заменено: %d", done, #parts, skipped, remapped))
+                fill.Size = UDim2.fromScale(index / #parts, 1)
+                setStatus(string.format("Блоков: %d / %d · пропущено: %d", index, #parts, skipped))
             end
             task.wait(DELAY_PER_PART)
         end
         busy = false
         if not active then return end
         if fatal then
-            log("Остановка: " .. fatal)
-            setStatus("Остановлено на " .. done .. "/" .. #parts .. ". " .. fatal .. (done > 0 and " Частичная копия осталась." or ""))
+            log("Остановка: " .. fatal .. " · последний блок " .. tostring(lastId))
+            if active and lastId then startBox.Text = tostring(lastId + 1) end
+            setStatus("Остановлено на " .. tostring(lastId or done) .. "/" .. #parts .. ". " .. fatal
+                .. " Для продолжения нажми COPY (номер уже вписан).")
         elseif cancel then
-            setStatus("Остановлено: " .. done .. "/" .. #parts .. ". Уже созданные блоки остались на участке.")
+            if active and lastId then startBox.Text = tostring(lastId + 1) end
+            setStatus("Остановлено на " .. tostring(lastId or 0) .. "/" .. #parts
+                .. ". Копия осталась, номер продолжения вписан — нажми COPY снова.")
         else
-            local kinds = {}
-            for name in pairs(remappedKinds) do table.insert(kinds, name) end
-            table.sort(kinds)
-            local note = remapped > 0 and string.format(" Заменено обычным блоком: %d (%s).", remapped, table.concat(kinds, ", ")) or ""
-            setStatus(string.format("Готово: %d блоков. Пропущено: %d; ошибок текстур: %d.%s", done, skipped, failedTextures, note))
+            setStatus(string.format("Готово: %d блоков. Пропущено: %d; ошибок текстур: %d.", done, skipped, failedTextures))
         end
     end)
 end)
