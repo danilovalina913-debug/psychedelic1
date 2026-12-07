@@ -95,7 +95,9 @@ local bar = create("Frame", {Position = UDim2.fromOffset(20, 244), Size = UDim2.
 rounded(bar, 3)
 local fill = create("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(118, 211, 151), BorderSizePixel = 0}, bar)
 rounded(fill, 3)
-local status = text(window, "Готово. Копируй постройки с разрешения автора.", UDim2.fromOffset(20, 256), UDim2.new(1, -40, 0, 84), 11, Color3.fromRGB(170, 177, 191))
+local logButton = button("DEBUG", UDim2.fromOffset(20, 322), UDim2.new(0.4, -24, 0, 26), Color3.fromRGB(44, 47, 59))
+local copyLogButton = button("COPY LOG", UDim2.new(0.4, 0, 0, 322), UDim2.new(0.6, -20, 0, 26), Color3.fromRGB(44, 47, 59))
+local status = text(window, "Готово. Копируй постройки с разрешения автора.", UDim2.fromOffset(20, 256), UDim2.new(1, -40, 0, 62), 11, Color3.fromRGB(170, 177, 191))
 status.TextWrapped = true
 status.TextYAlignment = Enum.TextYAlignment.Top
 local function setStatus(message)
@@ -135,9 +137,17 @@ local function findArea(username)
     end
     return nil, "Участок не найден. Игрок должен быть в сервере с созданным участком."
 end
+-- F3X is called "Building Tools", but some games ship it under another name
+-- ("F3X Btools!"), so fall back to scanning the character for SyncAPI.
 local function findTool()
     local char = me.Character
-    local tool = char and char:FindFirstChild("Building Tools")
+    if not char then return nil end
+    local tool = char:FindFirstChild("Building Tools")
+    if not tool then
+        for _, child in ipairs(char:GetChildren()) do
+            if child:IsA("Tool") and child:FindFirstChild("SyncAPI") then tool = child; break end
+        end
+    end
     if not tool then return nil end
     local sync = tool:FindFirstChild("SyncAPI")
     local endpoint = sync and sync:FindFirstChild("ServerEndpoint")
@@ -156,11 +166,14 @@ local function partKind(part)
 end
 local function snapshot(build)
     local parts, skipped, mins, maxs = {}, 0, nil, nil
+    local skipKinds = {}
     for _, part in ipairs(build:GetDescendants()) do
         if part:IsA("BasePart") then
             local kind = partKind(part)
             if not kind or part:FindFirstChildOfClass("SpecialMesh") then
                 skipped += 1
+                if not skipKinds[part.ClassName] then skipKinds[part.ClassName] = 0 end
+                skipKinds[part.ClassName] += 1
             else
                 local cf, size = part.CFrame, part.Size
                 local decals = {}
@@ -184,12 +197,29 @@ local function snapshot(build)
             end
         end
     end
-    if not mins then return parts, skipped, nil end
-    return parts, skipped, Vector3.new((mins.X + maxs.X)/2, mins.Y, (mins.Z + maxs.Z)/2)
+    local kinds = {}
+    for name, count in pairs(skipKinds) do table.insert(kinds, name .. "×" .. count) end
+    if #kinds > 0 then
+        table.sort(kinds)
+        log("Пропущено (" .. skipped .. "): " .. table.concat(kinds, ", "))
+    end
+    if not mins then return parts, skipped, nil, kinds end
+    return parts, skipped, Vector3.new((mins.X + maxs.X)/2, mins.Y, (mins.Z + maxs.Z)/2), kinds
+end
+-- Keeps the raw F3X responses. Town can refuse a request by returning nil
+-- instead of raising an error, so the reason has to be recorded, not guessed.
+local logLines = {}
+local function log(line)
+    table.insert(logLines, line)
+    if #logLines > 40 then table.remove(logLines, 1) end
+    print("[PsyPlotCopier] " .. line)
 end
 local function call(endpoint, action, ...)
     local ok, result = pcall(endpoint.InvokeServer, endpoint, action, ...)
-    if not ok then error("F3X " .. action .. ": " .. tostring(result)) end
+    if not ok then
+        log(action .. " -> ошибка: " .. tostring(result))
+        error("F3X " .. action .. ": " .. tostring(result))
+    end
     return result
 end
 -- A successful InvokeServer may return before the part's parent replicates.
@@ -206,13 +236,27 @@ local function removeCreated(endpoint, part)
     local ok = pcall(call, endpoint, "Remove", {part})
     return ok and waitUntil(function() return part.Parent == nil end, 1.5)
 end
+local function describeEnvironment(parent)
+    local parts = { "участок: " .. parent:GetFullName() }
+    table.insert(parts, "персонаж: " .. (me.Character and "есть" or "нет"))
+    local tool = me.Character and me.Character:FindFirstChildOfClass("Tool")
+    table.insert(parts, "в руках: " .. (tool and tool.Name or "ничего"))
+    local perms = parent.Parent and parent.Parent:FindFirstChild("[Permissions]")
+    table.insert(parts, "Permissions: " .. (perms and "есть" or "нет"))
+    return table.concat(parts, " · ")
+end
 local function createAtStagingPoint(endpoint, parent, kind, stagingCF)
     -- Creating at the player's position avoids rejecting the initial 4x1x2
     -- part just because the copied part's target centre is near the plot edge.
     local part = call(endpoint, "CreatePart", kind, stagingCF, parent)
     if typeof(part) ~= "Instance" or not part:IsA("BasePart") then
-        error("CreatePart вернул " .. typeof(part) .. " (тип=" .. kind .. "). Нажми TEST и пришли результат.")
+        log(string.format("CreatePart(%s) вернул %s; CFrame=(%.1f, %.1f, %.1f) в %s",
+            kind, typeof(part), stagingCF.Position.X, stagingCF.Position.Y, stagingCF.Position.Z,
+            parent:GetFullName()))
+        log(describeEnvironment(parent))
+        error("CreatePart вернул " .. typeof(part) .. " (тип=" .. kind .. "). Открой DEBUG.")
     end
+    log("CreatePart(" .. kind .. ") OK")
     if not waitUntil(function() return part:IsDescendantOf(parent) end, 3) then
         error("Созданный блок не появился в Build за 3 сек. Проверь синхронизацию/StreamingEnabled.")
     end
@@ -250,6 +294,37 @@ local function makePart(endpoint, parent, item, targetCF, stagingCF)
     return failedTextures
 end
 
+local debugPanel
+local function showLog()
+    if not active then return end
+    if debugPanel then debugPanel:Destroy(); debugPanel = nil; return end
+    debugPanel = create("Frame", {
+        Size = UDim2.fromOffset(560, 300), Position = UDim2.new(0.5, 0, 0.5, 0),
+        AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(12, 13, 19),
+        BorderSizePixel = 0, ZIndex = 20,
+    }, gui)
+    rounded(debugPanel, 12)
+    create("UIStroke", { Color = Color3.fromRGB(90, 97, 115) }, debugPanel)
+    local header = text(debugPanel, "DEBUG LOG", UDim2.fromOffset(16, 8), UDim2.new(1, -80, 0, 30), 13, Color3.fromRGB(226, 230, 240))
+    header.ZIndex = 21
+    local closeLog = button("X", UDim2.new(1, -44, 0, 10), UDim2.fromOffset(30, 26), Color3.fromRGB(64, 50, 58))
+    closeLog.ZIndex = 21
+    closeLog.Parent = debugPanel
+    connect(closeLog.Activated, function() if debugPanel then debugPanel:Destroy(); debugPanel = nil end end)
+    local body = text(debugPanel, #logLines == 0 and "(пока пусто)" or table.concat(logLines, "\n"),
+        UDim2.fromOffset(16, 46), UDim2.new(1, -32, 0, 0), 11, Color3.fromRGB(190, 196, 210))
+    body.TextWrapped = true
+    body.AutomaticSize = Enum.AutomaticSize.Y
+    body.TextYAlignment = Enum.TextYAlignment.Top
+    body.ZIndex = 21
+end
+connect(logButton.Activated, showLog)
+connect(copyLogButton.Activated, function()
+    if #logLines == 0 then setStatus("Лог пуст."); return end
+    local value = table.concat(logLines, "\n")
+    if setclipboard then pcall(setclipboard, value) end
+    setStatus("Лог скопирован в буфер и выведен в консоль (F9).")
+end)
 connect(testButton.Activated, function()
     if busy then setStatus("Дождись остановки текущего действия."); return end
     local destination, destError = findArea(me.Name)
@@ -260,6 +335,8 @@ connect(testButton.Activated, function()
     if not root then setStatus("TEST: персонаж не найден."); return end
     local stage = CFrame.new(root.Position + Vector3.new(0, 3, 0))
     busy, cancel = true, false
+    log("TEST: endpoint=" .. endpoint:GetFullName())
+    log(describeEnvironment(destination))
     setStatus("TEST: создаю один обычный блок рядом с тобой и затем удалю его…")
     task.spawn(function()
         local ok, result = pcall(createAtStagingPoint, endpoint, destination, "Normal", stage)
@@ -294,7 +371,7 @@ connect(startButton.Activated, function()
     local root = character and character:FindFirstChild("HumanoidRootPart")
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     if not root or not humanoid then setStatus("Персонаж не найден."); return end
-    local parts, skipped, origin = snapshot(source)
+    local parts, skipped, origin, skipKinds = snapshot(source)
     if #parts == 0 then setStatus("Нет поддерживаемых блоков; пропущено: " .. skipped); return end
     local floor = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
     local offset = floor - origin
@@ -322,6 +399,7 @@ connect(startButton.Activated, function()
         busy = false
         if not active then return end
         if fatal then
+            log("Остановка: " .. fatal)
             setStatus("Остановлено на " .. done .. "/" .. #parts .. ". " .. fatal .. (done > 0 and " Частичная копия осталась." or ""))
         elseif cancel then
             setStatus("Остановлено: " .. done .. "/" .. #parts .. ". Уже созданные блоки остались на участке.")
