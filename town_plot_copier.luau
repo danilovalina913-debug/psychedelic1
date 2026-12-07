@@ -245,37 +245,62 @@ local function describeEnvironment(parent)
     table.insert(parts, "Permissions: " .. (perms and "есть" or "нет"))
     return table.concat(parts, " · ")
 end
-local function createAtStagingPoint(endpoint, parent, kind, stagingCF)
+local function tryCreateAtStagingPoint(endpoint, parent, kind, stagingCF)
     -- Creating at the player's position avoids rejecting the initial 4x1x2
     -- part just because the copied part's target centre is near the plot edge.
-    local part = call(endpoint, "CreatePart", kind, stagingCF, parent)
+    local ok, part = pcall(call, endpoint, "CreatePart", kind, stagingCF, parent)
+    if not ok then return nil, tostring(part) end
     if typeof(part) ~= "Instance" or not part:IsA("BasePart") then
-        log(string.format("CreatePart(%s) вернул %s; CFrame=(%.1f, %.1f, %.1f) в %s",
-            kind, typeof(part), stagingCF.Position.X, stagingCF.Position.Y, stagingCF.Position.Z,
-            parent:GetFullName()))
-        log(describeEnvironment(parent))
-        error("CreatePart вернул " .. typeof(part) .. " (тип=" .. kind .. "). Открой DEBUG.")
+        return nil, "CreatePart(" .. kind .. ") вернул " .. typeof(part)
     end
-    log("CreatePart(" .. kind .. ") OK")
     if not waitUntil(function() return part:IsDescendantOf(parent) end, 3) then
-        error("Созданный блок не появился в Build за 3 сек. Проверь синхронизацию/StreamingEnabled.")
+        return nil, "CreatePart(" .. kind .. ") не появился в Build за 3 сек"
     end
     return part
 end
+-- Some requests are refused individually (Town ignores e.g. Cylinder), while a
+-- different shape of the same size still works. Retry, then fall back to a block
+-- so one unsupported shape cannot abort the whole copy.
+local function createAtStagingPoint(endpoint, parent, kind, stagingCF)
+    local attempts = {kind, kind, "Normal", "Normal"}
+    local firstError
+    for index, attemptKind in ipairs(attempts) do
+        local part, err = tryCreateAtStagingPoint(endpoint, parent, attemptKind, stagingCF)
+        if part then
+            if attemptKind ~= kind then
+                log("Тип " .. kind .. " не создаётся сервером, заменил обычным блоком.")
+                return part, kind
+            end
+            return part, nil
+        end
+        firstError = firstError or err
+        log(string.format("%s (попытка %d), CFrame=(%.1f, %.1f, %.1f)",
+            err, index, stagingCF.Position.X, stagingCF.Position.Y, stagingCF.Position.Z))
+        task.wait(0.35)
+    end
+    log(describeEnvironment(parent))
+    error("Не удалось создать блок. Первая причина: " .. tostring(firstError) .. ". Открой DEBUG.")
+end
 local function makePart(endpoint, parent, item, targetCF, stagingCF)
-    local part = createAtStagingPoint(endpoint, parent, item.kind, stagingCF)
+    local part, remappedFrom = createAtStagingPoint(endpoint, parent, item.kind, stagingCF)
     local resizeOK, resizeError = pcall(call, endpoint, "SyncResize", {{Part = part, CFrame = targetCF, Size = item.size}})
-    local confirmed = resizeOK and waitUntil(function()
+    local function isPlaced()
         return part.Parent and (part.Position - targetCF.Position).Magnitude < 0.15
             and (part.Size - item.size).Magnitude < 0.15
             and part.CFrame.LookVector:Dot(targetCF.LookVector) > 0.999
             and part.CFrame.UpVector:Dot(targetCF.UpVector) > 0.999
-    end, 2.5)
+    end
+    local confirmed = resizeOK and waitUntil(isPlaced, 1.5)
+    if not confirmed and resizeOK then
+        -- One repeat, because a single SyncResize can be dropped without an error.
+        resizeOK, resizeError = pcall(call, endpoint, "SyncResize", {{Part = part, CFrame = targetCF, Size = item.size}})
+        confirmed = resizeOK and waitUntil(isPlaced, 2.5)
+    end
     if not confirmed then
         local removed = removeCreated(endpoint, part)
-        local detail = resizeOK and "сервер не подтвердил размер/позицию за 2.5 сек" or tostring(resizeError)
+        local detail = resizeOK and "сервер не подтвердил размер/позицию" or tostring(resizeError)
         error("SyncResize: " .. detail .. ". Возможно, блок не помещается в участке. " ..
-            (removed and "Тестовый блок удалён." or "Проверь лишний блок рядом с собой."))
+            (removed and "Блок удалён." or "Проверь лишний блок рядом с собой."))
     end
     call(endpoint, "SyncColor", {{Part = part, Color = item.color, UnionColoring = false}})
     call(endpoint, "SyncMaterial", {{Part = part, Material = item.material, Transparency = item.transparency, Reflectance = item.reflectance}})
@@ -291,7 +316,7 @@ local function makePart(endpoint, parent, item, targetCF, stagingCF)
         end)
         if not ok then failedTextures += 1 end
     end
-    return failedTextures
+    return failedTextures, remappedFrom
 end
 
 local debugPanel
@@ -337,20 +362,30 @@ connect(testButton.Activated, function()
     busy, cancel = true, false
     log("TEST: endpoint=" .. endpoint:GetFullName())
     log(describeEnvironment(destination))
-    setStatus("TEST: создаю один обычный блок рядом с тобой и затем удалю его…")
+    setStatus("TEST: проверяю, какие типы блоков сервер вообще создаёт…")
     task.spawn(function()
-        local ok, result = pcall(createAtStagingPoint, endpoint, destination, "Normal", stage)
-        local removed = false
-        if ok then removed = removeCreated(endpoint, result) end
+        -- Probes every type the copier can emit, so a refused shape is known
+        -- before a long copy starts.
+        local working, broken, leftovers = {}, {}, 0
+        for _, kind in ipairs({"Normal", "Wedge", "Corner", "Truss", "Cylinder", "Ball"}) do
+            if not active or cancel then break end
+            local ok, part = pcall(tryCreateAtStagingPoint, endpoint, destination, kind, stage)
+            if ok and part then
+                table.insert(working, kind)
+                if not removeCreated(endpoint, part) then leftovers += 1 end
+            else
+                table.insert(broken, kind)
+                log(kind .. ": " .. tostring(part))
+            end
+            task.wait(0.3)
+        end
         busy = false
         if not active then return end
-        if not ok then
-            setStatus("TEST: " .. tostring(result))
-        elseif removed then
-            setStatus("TEST OK: блок создан и удалён. Можно нажать COPY.")
-        else
-            setStatus("TEST: блок создан, но удаление не подтверждено. Удали его вручную рядом с собой.")
-        end
+        local summary = "TEST: работают — " .. (#working > 0 and table.concat(working, ", ") or "ничего")
+            .. "; не создаются — " .. (#broken > 0 and table.concat(broken, ", ") or "нет")
+        if leftovers > 0 then summary ..= ". Не удалилось блоков: " .. leftovers .. ", убери вручную." end
+        log(summary)
+        setStatus(summary)
     end)
 end)
 connect(stopButton.Activated, function()
@@ -380,19 +415,20 @@ connect(startButton.Activated, function()
     fill.Size = UDim2.fromScale(0, 1)
     setStatus("Копирую " .. #parts .. " блоков. Не убирай BTools из рук.")
     task.spawn(function()
-        local done, failedTextures = 0, 0
-        local fatal
+        local done, failedTextures, remapped = 0, 0, 0
+        local remappedKinds, fatal = {}, nil
         for _, item in ipairs(parts) do
             if cancel or not active then break end
             if not endpoint:IsDescendantOf(me.Character or me) or not destination.Parent then
                 fatal = "BTools убраны или участок исчез."; break
             end
-            local ok, result = pcall(makePart, endpoint, destination, item, CFrame.new(offset) * item.cf, stagingCF)
+            local ok, result, fromKind = pcall(makePart, endpoint, destination, item, CFrame.new(offset) * item.cf, stagingCF)
             if not ok then fatal = tostring(result); break end
             done += 1; failedTextures += result
+            if fromKind then remapped += 1; remappedKinds[fromKind] = true end
             if active then
                 fill.Size = UDim2.fromScale(done / #parts, 1)
-                setStatus(string.format("Блоков: %d / %d · пропущено: %d", done, #parts, skipped))
+                setStatus(string.format("Блоков: %d / %d · пропущено: %d · заменено: %d", done, #parts, skipped, remapped))
             end
             task.wait(DELAY_PER_PART)
         end
@@ -404,7 +440,11 @@ connect(startButton.Activated, function()
         elseif cancel then
             setStatus("Остановлено: " .. done .. "/" .. #parts .. ". Уже созданные блоки остались на участке.")
         else
-            setStatus(string.format("Готово: %d блоков. Пропущено: %d; ошибок текстур: %d. Проверь копию.", done, skipped, failedTextures))
+            local kinds = {}
+            for name in pairs(remappedKinds) do table.insert(kinds, name) end
+            table.sort(kinds)
+            local note = remapped > 0 and string.format(" Заменено обычным блоком: %d (%s).", remapped, table.concat(kinds, ", ")) or ""
+            setStatus(string.format("Готово: %d блоков. Пропущено: %d; ошибок текстур: %d.%s", done, skipped, failedTextures, note))
         end
     end)
 end)
