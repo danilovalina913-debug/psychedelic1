@@ -84,10 +84,12 @@ local function dataToColor(v, fallback)
 end
 loadSettings()
 local ASSETS = {
-	TabHome = "rbxassetid://137630989302093",
-	TabFeatures = "rbxassetid://127697712817608",
-	TabVisuals = "rbxassetid://108302440602616",
-	TabESP = "rbxassetid://99981886165940",
+	TabHome = "rbxassetid://110701595796957",
+	TabFeatures = "rbxassetid://99206048033340",
+	TabVisuals = "rbxassetid://106140906228403",
+	TabESP = "rbxassetid://112809926318726",
+	TabWorld = "rbxassetid://115735098857482",
+	TabAim = "rbxassetid://123150147970790",
 	VisualsFeature = "rbxassetid://85520539020901",
 	FlyOff = "rbxassetid://71825521501768",
 	FlyOn = "rbxassetid://91562633676382",
@@ -819,9 +821,9 @@ do
 	tabLanding = makeTab(72, ASSETS.TabHome)
 	tabHome = makeTab(123, ASSETS.TabFeatures)
 	tabFeat = makeTab(174, ASSETS.TabESP)
-	tabAim = makeTab(225, "rbxassetid://87711781441835")
+	tabAim = makeTab(225, ASSETS.TabAim)
 	tabVis = makeTab(276, ASSETS.TabVisuals)
-	tabEsp = makeTab(327, ASSETS.TabESP)
+	tabEsp = makeTab(327, ASSETS.TabWorld)
 end
 --------------------------------------------------------------------
 -- Content Panel (inside Main)
