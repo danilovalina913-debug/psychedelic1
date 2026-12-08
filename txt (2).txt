@@ -678,6 +678,8 @@ do
 	loaderStatus.Text = string.format("Loading asset 1 of %d", totalAssets)
 	task.spawn(function()
 		pcall(function()
+			-- A broken id never completes PreloadAsync; the loop below has a 30s
+			-- ceiling, so a bad icon cannot block startup.
 			ContentProvider:PreloadAsync(assetList, function()
 				doneAssets = math.min(doneAssets + 1, totalAssets)
 				local current = math.min(doneAssets + 1, totalAssets)
@@ -5699,8 +5701,9 @@ local function setTab(name)
         t.ind:SetAttribute("BaseBG", act and 0 or 1)
         tween(t.pill, 0.3, { BackgroundTransparency = bg })
         tween(t.ind, 0.3, { BackgroundTransparency = act and 0 or 1 })
-        if t.SetIconColor then t.SetIconColor(act and WHITE or SUB)
-        else tween(t.img, 0.3, { ImageColor3 = act and WHITE or SUB }) end
+        -- Icons keep their own colours; selection shows through the pill and stripe.
+        if t.SetIconColor then t.SetIconColor(act and WHITE or Color3.fromRGB(150, 150, 160)) end
+        t.img.ImageColor3 = Color3.fromRGB(255, 255, 255)
     end
 end
 for name, tab in pairs({ Home = tabLanding, Player = tabHome, Visuals = tabFeat, Aim = tabAim, Camera = tabVis, World = tabEsp }) do
