@@ -90,6 +90,8 @@ local ASSETS = {
 	TabESP = "rbxassetid://112809926318726",
 	TabWorld = "rbxassetid://115735098857482",
 	TabAim = "rbxassetid://123150147970790",
+	-- Test icon supplied by the user (Home tab). Swap this id to try another.
+	TestIcon = "rbxassetid://103986788625183",
 	VisualsFeature = "rbxassetid://85520539020901",
 	FlyOff = "rbxassetid://71825521501768",
 	FlyOn = "rbxassetid://91562633676382",
@@ -803,7 +805,9 @@ do
 			img = new("ImageLabel", {
 				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.fromOffset(TAB_ICON, TAB_ICON), BackgroundTransparency = 1,
-				Image = icon, ImageColor3 = SUB, ScaleType = Enum.ScaleType.Fit, Parent = p,
+				Image = icon, -- White tint so the artwork shows as-is.
+				ImageColor3 = Color3.fromRGB(255, 255, 255),
+				ScaleType = Enum.ScaleType.Fit, Parent = p,
 			})
 		end
 		local ind = new("Frame", {
@@ -819,7 +823,7 @@ do
 		return { pill = p, btn = btn, img = img, ind = ind, SetIconColor = setIconColor }
 	end
 	tabLanding = makeTab(72, ASSETS.TabHome)
-	tabHome = makeTab(123, ASSETS.TabFeatures)
+	tabHome = makeTab(123, ASSETS.TestIcon)
 	tabFeat = makeTab(174, ASSETS.TabESP)
 	tabAim = makeTab(225, ASSETS.TabAim)
 	tabVis = makeTab(276, ASSETS.TabVisuals)
