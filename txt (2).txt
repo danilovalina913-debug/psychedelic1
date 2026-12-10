@@ -213,7 +213,7 @@ local ESP = { Page = nil, Enabled = espSaved.enabled == true,
 	Color = dataToColor(savedSettings.colors.esp, Color3.fromRGB(0, 255, 0)), Fullbright = espSaved.fullbright == true,
 	FixedTime = espSaved.fixedTime == true, Time = tonumber(espSaved.time) or 12 }
 ESP.Save = function()
-	ESP.Enabled = ESP.PlayersEnabled or ESP.NPCsEnabled
+	ESP.Enabled = ESP.PlayersEnabled or ESP.NPCsEnabled -- derived, never a switch of its own
 	espSaved.playersEnabled, espSaved.npcsEnabled = ESP.PlayersEnabled, ESP.NPCsEnabled
 	espSaved.enabled, espSaved.colorMode, espSaved.fullbright = ESP.Enabled, ESP.ColorMode, ESP.Fullbright
 	espSaved.fixedTime, espSaved.time = ESP.FixedTime, ESP.Time
@@ -3070,8 +3070,21 @@ do
 		end
 		item.parts=parts
 	end
+	local function isCreature(model)
+		-- NPC only: any humanoid model that is not a player character and not
+		-- part of a player's plot build (Town has no NPCs of its own, so base
+		-- guards and dummies are the usual targets).
+		if not model:IsA("Model") or model == LocalPlayer.Character then return false end
+		if Players:GetPlayerFromCharacter(model) then return false end
+		local myChar = LocalPlayer.Character
+		if myChar and model:IsDescendantOf(myChar) then return false end
+		local area = model:FindFirstAncestor("Private Building Areas")
+		if area then return false end
+		if model:GetAttribute("PlotId") ~= nil then return false end
+		return model:FindFirstChildOfClass("Humanoid") ~= nil
+	end
 	local function register(model)
-		if not model:IsA("Model") or model == LocalPlayer.Character then return end
+		if not isCreature(model) then return end
 		local hum = model:FindFirstChildOfClass("Humanoid"); if not hum then return end
 		local item=targets[model]
 		if item then
@@ -3086,7 +3099,7 @@ do
 	local function scan()
 		for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and p.Character then pcall(register,p.Character) end end
 		for _, d in ipairs(workspace:GetDescendants()) do
-			if d:IsA("Humanoid") and d.Parent and d.Parent:IsA("Model") then pcall(register,d.Parent) end
+			if d:IsA("Humanoid") and d.Parent and d.Parent:IsA("Model") and isCreature(d.Parent) then pcall(register,d.Parent) end
 		end
 	end
 	local function lightApply()
@@ -3151,7 +3164,9 @@ do
 		local cam=workspace.CurrentCamera; local my=LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 		local ranked={}
 		for model,item in pairs(targets) do
-			local enabled = Players:GetPlayerFromCharacter(model) and ESP.PlayersEnabled or (not Players:GetPlayerFromCharacter(model) and ESP.NPCsEnabled)
+			if not item.hum.Parent then clearTarget(model) continue end
+			local enabled = Players:GetPlayerFromCharacter(model)
+				and ESP.PlayersEnabled or (Players:GetPlayerFromCharacter(model) == nil and ESP.NPCsEnabled)
 			if not model:IsDescendantOf(workspace) or not item.hum:IsDescendantOf(model) or item.hum.Health<=0 then clearTarget(model)
 			elseif enabled and my and cam then
 				local root=model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso") or model.PrimaryPart
