@@ -1898,20 +1898,6 @@ local function createFeature(cfg)
 		Size = UDim2.fromOffset(240, 20),
 		Parent = card,
 	})
-	if cfg.desc then
-		textLabel({
-			Text = cfg.desc,
-			Font = Enum.Font.Gotham,
-			TextSize = 11,
-			TextColor3 = SUB,
-			TextWrapped = simple,
-			TextYAlignment = simple and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
-			Position = UDim2.fromOffset(TEXT_X, simple and 36 or 37),
-			Size = simple and UDim2.new(1, -(TEXT_X + 70), 0, 32) or UDim2.new(1, -(TEXT_X + 104), 0, 16),
-			TextTruncate = simple and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd,
-			Parent = card,
-		})
-	end
 	local mainSwitch = makeSwitch(card, UDim2.new(1, -14, 0, compact and 17 or 28), Vector2.new(1, 0), false, function(v)
 		F.Set(v)
 	end)
@@ -2309,7 +2295,6 @@ do
 	local NOCLIP_Y = FLY_Y + CARD_H + 14
 	createFeature({
 		name = "Fly",
-		desc = "Gives you the ability to fly",
 		y = FLY_Y,
 		offImg = ASSETS.FlyOff,
 		onImg = ASSETS.FlyOn,
@@ -2324,7 +2309,6 @@ do
 	})
 	createFeature({
 		name = "Noclip",
-		desc = "Walk through walls",
 		y = NOCLIP_Y,
 		offImg = ASSETS.NoclipOff,
 		onImg = ASSETS.NoclipOn,
@@ -2362,7 +2346,6 @@ do
 	end)
 	createFeature({
 		name = "Click TP",
-		desc = "Hold Alt + LMB to teleport",
 		y = NOCLIP_Y + (CARD_H + 14),
 		offImg = ASSETS.FlyOff,
 		onImg = ASSETS.FlyOn,
@@ -2490,7 +2473,6 @@ do
 
 	createFeature({
 		name = "Freecam",
-		desc = "RMB look, WASD move, T mark, G TP",
 		y = NOCLIP_Y + (CARD_H + 14) * 2,
 		offImg = ASSETS.NoclipOff,
 		onImg = ASSETS.NoclipOn,
@@ -2763,7 +2745,6 @@ do
 		parent = visScroll,
 		simple = true,
 		name = "Korblox + Headless",
-		desc = "Gives your character Korblox and Headless",
 		y = VIS_Y,
 		offImg = ASSETS.VisualsFeature,
 		onImg = ASSETS.VisualsFeature,
@@ -2887,7 +2868,7 @@ do
 	-- A finished drop-in script can fill these in. They are kept as real
 	-- frames so external code can parent cards into them:
 	--   PsychedelicESP = { Chams = scrolls.Chams, Esp = scrolls.Esp, Visuals = scrolls.Visuals }
-	local function placeholder(scroll, title, note)
+	local function placeholder(scroll, title)
 		local r = glassPanel(scroll, UDim2.fromOffset(14, 10), UDim2.new(1, -28, 0, 96), 14, 0.88)
 		textLabel({
 			Text = title,
@@ -2898,24 +2879,12 @@ do
 			Size = UDim2.new(1, -32, 0, 20),
 			Parent = r,
 		})
-		textLabel({
-			Text = note,
-			Font = Enum.Font.Gotham,
-			TextSize = 11,
-			TextColor3 = SUB,
-			TextWrapped = true,
-			Position = UDim2.fromOffset(16, 40),
-			Size = UDim2.new(1, -32, 0, 44),
-			Parent = r,
-		})
 	end
 	-- Chams / lighting controls. The engine below consumes this shared state.
-	local function controlCard(parent, y, height, title, note)
+	local function controlCard(parent, y, height, title)
 		local panel = glassPanel(parent, UDim2.fromOffset(14, y), UDim2.new(1, -28, 0, height), 14, 0.88)
 		textLabel({ Text = title, Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = WHITE,
 			Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 20), Parent = panel })
-		if note then textLabel({ Text = note, Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = SUB,
-			TextWrapped = true, Position = UDim2.fromOffset(16, 32), Size = UDim2.new(1, -32, 0, 24), Parent = panel }) end
 		return panel
 	end
 	local function rowSwitch(parent, y, name, initial, callback)
@@ -2927,11 +2896,11 @@ do
 		end)
 		return sw
 	end
-	local chamPanel = controlCard(scrolls.Chams, 10, 150, "Chams", "Ближайшие цели — Highlight; остальные — боксы частей тела.")
-	rowSwitch(chamPanel, 62, "Player Chams", ESP.PlayersEnabled, function(v) ESP.PlayersEnabled = v; ESP.Save() end)
-	rowSwitch(chamPanel, 102, "NPC Chams", ESP.NPCsEnabled, function(v) ESP.NPCsEnabled = v; ESP.Save() end)
+	local chamPanel = controlCard(scrolls.Chams, 10, 150, "Chams")
+	rowSwitch(chamPanel, 62, "Player Chams", ESP.PlayersEnabled, function(v) ESP.PlayersEnabled = v; ESP.Save(); if ESP.RefreshNPCs then ESP.RefreshNPCs() end end)
+	rowSwitch(chamPanel, 102, "NPC Chams", ESP.NPCsEnabled, function(v) ESP.NPCsEnabled = v; ESP.Save(); if ESP.RefreshNPCs then ESP.RefreshNPCs() end end)
 	layout.cards["Chams Controls"] = chamPanel
-	local modePanel = controlCard(scrolls.Chams, 136, 204, "Цвет подсветки", "Выбор режима отключает Rainbow и другие режимы.")
+	local modePanel = controlCard(scrolls.Chams, 136, 204, "Цвет подсветки")
 	layout.cards["Chams Color"] = modePanel
 	local modes = { "Rainbow", "Visibility", "HP", "Static" }
 	local modeIndex = 2
@@ -2957,7 +2926,7 @@ do
 	colorButton.Activated:Connect(function()
 		openColorPopup(ESP.Color, function(c) ESP.Color = c; ESP.ColorMode = "static"; colorButton.BackgroundColor3 = c; ESP.Save() end)
 	end)
-	local lightPanel = controlCard(scrolls.Visuals, 10, 172, "Освещение", "Настройки применяются локально и повторно при изменении Lighting.")
+	local lightPanel = controlCard(scrolls.Visuals, 10, 172, "Освещение")
 	layout.cards["Lighting"] = lightPanel
 	rowSwitch(lightPanel, 58, "Fullbright", ESP.Fullbright, function(v) ESP.Fullbright = v; ESP.Save() end)
 	rowSwitch(lightPanel, 100, "Фиксированное время", ESP.FixedTime, function(v) ESP.FixedTime = v; ESP.Save() end)
@@ -2972,7 +2941,7 @@ do
 		timeButton.Text = string.format("Время: %02d:00", selectedTime)
 		ESP.Save()
 	end)
-	placeholder(scrolls.Esp, "ESP", "Сканирование персонажей и NPC включается вместе с Chams.")
+	placeholder(scrolls.Esp, "ESP")
 	-- hand the frames to the outside world so the replacement script can use
 	-- them without touching anything else in the UI
 	do
@@ -3018,185 +2987,114 @@ end
 -- ESP CHAMS + resilient local lighting controls
 --------------------------------------------------------------------
 do
-	local targets, lastPass, hue = {}, 0, 0
+	local targets, hue = {}, 0
 	local originalLight = { Brightness=Lighting.Brightness, ClockTime=Lighting.ClockTime, GlobalShadows=Lighting.GlobalShadows,
 		Ambient=Lighting.Ambient, OutdoorAmbient=Lighting.OutdoorAmbient }
-	local bodyNames = { Head=true, Torso=true, ["Left Arm"]=true, ["Right Arm"]=true, ["Left Leg"]=true, ["Right Leg"]=true,
-		UpperTorso=true, LowerTorso=true, LeftUpperArm=true, LeftLowerArm=true, LeftHand=true, RightUpperArm=true,
-		RightLowerArm=true, RightHand=true, LeftUpperLeg=true, LeftLowerLeg=true, LeftFoot=true, RightUpperLeg=true,
-		RightLowerLeg=true, RightFoot=true }
-	local function collectParts(model)
-		local parts, seen = {}, {}
-		for _, p in ipairs(model:GetDescendants()) do
-			if p:IsA("BasePart") and not p:FindFirstAncestorOfClass("Accessory")
-				and math.max(p.Size.X,p.Size.Y,p.Size.Z) <= 10 then
-				if bodyNames[p.Name] then seen[p]=true; table.insert(parts,p) end
-			end
-		end
-		if #parts == 0 then
-			for _, p in ipairs(model:GetDescendants()) do
-				if p:IsA("BasePart") and not p:FindFirstAncestorOfClass("Accessory")
-					and p.Name ~= "HumanoidRootPart" and math.max(p.Size.X,p.Size.Y,p.Size.Z) <= 10 then
-					table.insert(parts,p)
-				end
-			end
-		end
-		return parts
-	end
-	local function clearTarget(model)
+	local function clearMarks(model)
 		local item = targets[model]; if not item then return end
 		pcall(function() item.h:Destroy() end)
-		for _, box in pairs(item.boxes) do pcall(function() box:Destroy() end) end
-		for _, entry in pairs(item.hidden) do pcall(function() entry.part.LocalTransparencyModifier = entry.value end) end
 		targets[model] = nil
 	end
-	local function syncParts(model, item)
-		local wanted, parts = {}, collectParts(model)
-		for _, part in ipairs(parts) do
-			wanted[part] = true
-			if not item.boxes[part] then
-				local box = Instance.new("BoxHandleAdornment")
-				box.Name="psy_chams_box"; box.Adornee=part; box.Size=part.Size; box.CFrame=CFrame.new()
-				box.AlwaysOnTop=true; box.ZIndex=10; box.Transparency=0.6; box.Visible=false; box.Parent=part
-				item.boxes[part]=box
-			end
-			if not item.hidden[part] then item.hidden[part]={part=part,value=part.LocalTransparencyModifier} end
-			local box=item.boxes[part]; box.Size=part.Size; box.Adornee=part
+	local function mark(model)
+		local item = targets[model]
+		if not item then
+			local high = Instance.new("Highlight")
+			high.Name = "psy_chams_highlight"; high.Adornee = model
+			high.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			high.FillTransparency = 0.6; high.OutlineTransparency = 0.15
+			high.Enabled = false; high.Parent = model
+			item = { h = high, hum = model:FindFirstChildOfClass("Humanoid") }
+			targets[model] = item
 		end
-		for part, box in pairs(item.boxes) do
-			if not wanted[part] or not part:IsDescendantOf(model) then
-				pcall(function() box:Destroy() end); item.boxes[part]=nil; item.hidden[part]=nil
-			end
-		end
-		item.parts=parts
+		return item
 	end
-	local function isCreature(model)
-		-- NPC only: any humanoid model that is not a player character and not
-		-- part of a player's plot build (Town has no NPCs of its own, so base
-		-- guards and dummies are the usual targets).
-		if not model:IsA("Model") or model == LocalPlayer.Character then return false end
-		if Players:GetPlayerFromCharacter(model) then return false end
-		local myChar = LocalPlayer.Character
-		if myChar and model:IsDescendantOf(myChar) then return false end
-		local area = model:FindFirstAncestor("Private Building Areas")
-		if area then return false end
-		if model:GetAttribute("PlotId") ~= nil then return false end
-		return model:FindFirstChildOfClass("Humanoid") ~= nil
-	end
-	local function register(model)
-		if not isCreature(model) then return end
-		local hum = model:FindFirstChildOfClass("Humanoid"); if not hum then return end
-		local item=targets[model]
-		if item then
-			if item.h.Parent ~= model or item.h.Adornee ~= model then pcall(function() item.h:Destroy() end); item.h=Instance.new("Highlight"); item.h.Adornee=model; item.h.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop; item.h.FillTransparency=0.6; item.h.OutlineTransparency=0.15; item.h.Enabled=false; item.h.Parent=model end
-			item.hum=hum; syncParts(model,item); return
-		end
-		local high=Instance.new("Highlight"); high.Name="psy_chams_highlight"; high.Adornee=model; high.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
-		high.FillTransparency=0.6; high.OutlineTransparency=0.15; high.Enabled=false; high.Parent=model
-		item={h=high,boxes={},hidden={},parts={},hum=hum}; targets[model]=item
-		syncParts(model,item)
-	end
-	local function scan()
-		for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and p.Character then pcall(register,p.Character) end end
-		for _, d in ipairs(workspace:GetDescendants()) do
-			if d:IsA("Humanoid") and d.Parent and d.Parent:IsA("Model") and isCreature(d.Parent) then pcall(register,d.Parent) end
-		end
-	end
-	local function lightApply()
-		if ESP.Fullbright then
-			Lighting.Brightness = 3; Lighting.ClockTime = ESP.FixedTime and (ESP.Time or 12) or Lighting.ClockTime
-			Lighting.GlobalShadows = false; Lighting.Ambient = Color3.new(1,1,1); Lighting.OutdoorAmbient = Color3.new(1,1,1)
-		elseif ESP.FixedTime then
-			Lighting.Brightness=originalLight.Brightness; Lighting.GlobalShadows=originalLight.GlobalShadows
-			Lighting.Ambient=originalLight.Ambient; Lighting.OutdoorAmbient=originalLight.OutdoorAmbient
-			Lighting.ClockTime = ESP.Time or 12
-		else
-			Lighting.Brightness=originalLight.Brightness; Lighting.GlobalShadows=originalLight.GlobalShadows
-			Lighting.Ambient=originalLight.Ambient; Lighting.OutdoorAmbient=originalLight.OutdoorAmbient
-			Lighting.ClockTime=originalLight.ClockTime
-		end
-	end
-	local visRay=RaycastParams.new(); visRay.FilterType=Enum.RaycastFilterType.Exclude; visRay.RespectCanCollide=false
-	local function partVisible(item, part, camera)
-		local filter={LocalPlayer.Character}
-		local origin=camera.CFrame.Position; local direction=part.Position-origin
-		visRay.IgnoreWater = true
-		for _=1,16 do
-			visRay.FilterDescendantsInstances=filter
-			local hit=workspace:Raycast(origin,direction,visRay)
-			if not hit then return true end
-			if hit.Instance:IsDescendantOf(item.h.Parent) then return true end
-			local model=hit.Instance:FindFirstAncestorOfClass("Model")
-			if model and model:FindFirstChildOfClass("Humanoid") then
-				table.insert(filter,model)
-			elseif hit.Instance:FindFirstAncestorOfClass("Accessory") then
-				table.insert(filter, hit.Instance:FindFirstAncestorOfClass("Accessory"))
-			elseif hit.Instance.Transparency >= 0.95 or not hit.Instance.CanCollide then
-				table.insert(filter, hit.Instance)
-			else
-				return false
-			end
-		end
-		return false
-	end
-	local function colorFor(item, camera)
-		if ESP.ColorMode == "rainbow" then return Color3.fromHSV(hue,1,1) end
-		if ESP.ColorMode == "hp" then
-			local ratio = math.clamp(item.hum.Health / math.max(item.hum.MaxHealth,1),0,1)
-			return Color3.fromHSV(ratio*0.33,1,1)
-		end
-		if ESP.ColorMode == "visibility" then
-			for _, part in ipairs(item.parts) do
-				if partVisible(item, part, camera) then
-					return Color3.fromRGB(0, 255, 0)
+	-- A respawn can leave the corpse in the world; the old model was highlighted,
+	-- which is why a dead body glowed while the living player did not.
+	local function hookPlayer(player)
+		player.CharacterAdded:Connect(function(char)
+			task.defer(function()
+				for model in pairs(targets) do
+					if model ~= char and Players:GetPlayerFromCharacter(model) == player then clearMarks(model) end
 				end
-			end
-			return Color3.fromRGB(255, 0, 0)
-		end
-		return ESP.Color
+				dropCandidate(char); addCandidate(char)
+			end)
+		end)
+		player.CharacterRemoving:Connect(function(char)
+			task.defer(function() clearMarks(char); dropCandidate(char) end)
+		end)
+		if player.Character then addCandidate(player.Character) end
 	end
-	local lastScan = 0
+	for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then pcall(hookPlayer, p) end end
+	table.insert(conns, Players.PlayerAdded:Connect(function(p) pcall(hookPlayer, p) end))
+	table.insert(conns, Players.PlayerRemoving:Connect(function(p)
+		local char = p.Character
+		if char then task.defer(function() clearMarks(char); dropCandidate(char) end) end
+	end))
+	local function refreshList()
+		for i = #candidates, 1, -1 do
+			local model = candidates[i]
+			if not model:IsDescendantOf(workspace) then dropCandidate(model) end
+		end
+		for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and p.Character then addCandidate(p.Character) end end
+		-- World NPC scan runs only while NPC chams are enabled, every other tick.
+		if ESP.NPCsEnabled then
+			for _, d in ipairs(workspace:GetDescendants()) do
+				if d:IsA("Humanoid") and d.Parent and d.Parent:IsA("Model") then addCandidate(d.Parent) end
+			end
+		end
+	end
+	ESP.RefreshNPCs = function()
+		for model in pairs(targets) do
+			local isPlayer = Players:GetPlayerFromCharacter(model) ~= nil
+			if (isPlayer and not ESP.PlayersEnabled) or (not isPlayer and not ESP.NPCsEnabled) then clearMarks(model) end
+		end
+		if not ESP.NPCsEnabled then
+			for i = #candidates, 1, -1 do
+				local model = candidates[i]
+				if not Players:GetPlayerFromCharacter(model) then dropCandidate(model) end
+			end
+		end
+	end
+	local lastScan, lastList = 0, 0
 	table.insert(conns, RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()
-		if now-lastScan > 1 then lastScan=now; pcall(scan) end
-		if now-lastPass < 0.1 then return end
-		lastPass=now; hue=(hue+dt*0.45)%1
-		local cam=workspace.CurrentCamera; local my=LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-		local ranked={}
-		for model,item in pairs(targets) do
-			if not item.hum.Parent then clearTarget(model) continue end
-			local enabled = Players:GetPlayerFromCharacter(model)
-				and ESP.PlayersEnabled or (Players:GetPlayerFromCharacter(model) == nil and ESP.NPCsEnabled)
-			if not model:IsDescendantOf(workspace) or not item.hum:IsDescendantOf(model) or item.hum.Health<=0 then clearTarget(model)
-			elseif enabled and my and cam then
-				local root=model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso") or model.PrimaryPart
-				if root and root:IsA("BasePart") then syncParts(model,item); table.insert(ranked,{item=item,dist=(root.Position-my.Position).Magnitude}) end
-			end
-			if item and item.h and not enabled then
-				item.h.Enabled=false
-				for _,b in pairs(item.boxes) do b.Visible=false end
-				for _,entry in pairs(item.hidden) do pcall(function() entry.part.LocalTransparencyModifier=entry.value end) end
+		if now - lastList > 2 then lastList = now; pcall(refreshList) end
+		if now - lastScan < 0.1 then return end
+		lastScan = now; hue = (hue + dt * 0.45) % 1
+		local cam = workspace.CurrentCamera
+		local ranked = {}
+		for _, model in ipairs(candidates) do
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			if not model:IsDescendantOf(workspace) then dropCandidate(model)
+			elseif not hum or hum.Health <= 0 then dropCandidate(model); clearMarks(model)
+			elseif cam and ((Players:GetPlayerFromCharacter(model) and ESP.PlayersEnabled)
+				or (not Players:GetPlayerFromCharacter(model) and ESP.NPCsEnabled)) then
+				local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso") or model.PrimaryPart
+				if root and root:IsA("BasePart") then
+					local item = mark(model); item.hum = hum
+					table.insert(ranked, { item = item, dist = (root.Position - cam.CFrame.Position).Magnitude })
+				end
 			end
 		end
-		table.sort(ranked,function(a,b) return a.dist<b.dist end)
-		for i,v in ipairs(ranked) do
-			local item=v.item; local c=colorFor(item,cam); local useHighlight=i<=31
-			item.h.Enabled=useHighlight; item.h.FillColor=c; item.h.OutlineColor=c
-			for _,b in pairs(item.boxes) do b.Visible=not useHighlight; b.Color3=c end
-			for _,entry in pairs(item.hidden) do
-				pcall(function() entry.part.LocalTransparencyModifier = (ESP.Enabled and not useHighlight) and 1 or entry.value end)
-			end
+		table.sort(ranked, function(a, b) return a.dist < b.dist end)
+		local shown = {}
+		for _, v in ipairs(ranked) do
+			local item = v.item
+			local c = colorFor(item, cam)
+			item.h.Enabled = true; item.h.FillColor = c; item.h.OutlineColor = c
+			shown[item] = true
+		end
+		for _, item in pairs(targets) do
+			if not shown[item] then item.h.Enabled = false end
 		end
 		lightApply()
 	end))
 	local function lightingChanged() if ESP.Fullbright or ESP.FixedTime then task.defer(lightApply) end end
 	table.insert(conns, Lighting.Changed:Connect(lightingChanged))
-	table.insert(conns, Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function(c) task.defer(register,c) end) end))
-	bind(workspace.DescendantAdded, function(d)
-		if d:IsA("Humanoid") and d.Parent and d.Parent:IsA("Model") then task.defer(register,d.Parent) end
+	table.insert(cleanups, function()
+		ESP.RefreshNPCs = nil
+		for m in pairs(targets) do clearMarks(m) end
 	end)
-	table.insert(cleanups, function() for m in pairs(targets) do clearTarget(m) end end)
-	pcall(scan)
 end
 --------------------------------------------------------------------
 -- AIM: fixed Hold + Mouse method, instant lock, target parts, prediction,
@@ -3278,19 +3176,12 @@ do
 		BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = WHITE,
 		CanvasSize = UDim2.new(0, 0, 0, 524), Parent = page,
 	})
-	local function makeCard(y, height, title, description)
+	local function makeCard(y, height, title)
 		local panel = glassPanel(scroll, UDim2.fromOffset(14, y), UDim2.new(1, -28, 0, height), 14, 0.88)
 		textLabel({
 			Text = title, Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = WHITE,
 			Position = UDim2.fromOffset(16, 12), Size = UDim2.fromOffset(300, 22), Parent = panel,
 		})
-		if description then
-			textLabel({
-				Text = description, Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = SUB,
-				TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(16, 35),
-				Size = UDim2.new(1, -32, 0, 17), Parent = panel,
-			})
-		end
 		return panel
 	end
 	local function addSlider(panel, y, title, minValue, maxValue, step, value, format, callback)
@@ -3369,11 +3260,11 @@ do
 			end
 		end)
 	end
-	local mainCard = makeCard(10, 110, "Aim Assist", "Hold + Mouse + Instant · fixed automatically")
+	local mainCard = makeCard(10, 110, "Aim Assist")
 	layout.cards["Aim Main"] = mainCard
-	local tuningCard = makeCard(130, 230, "Aim Settings", "One target per hold · no target switching")
+	local tuningCard = makeCard(130, 230, "Aim Settings")
 	layout.cards["Aim Tuning"] = tuningCard
-	local targetCard = makeCard(10, 210, "Target", "Target selection and visibility")
+	local targetCard = makeCard(10, 210, "Target")
 	layout.cards["Aim Target"] = targetCard
 	new("Frame", {
 		Position = UDim2.fromOffset(14, 53), Size = UDim2.new(1, -28, 0, 1),
@@ -3719,11 +3610,16 @@ do
 	end
 	local function validPlayer(target)
 		if target == LocalPlayer then return nil end
-		local char = target:IsA("Player") and target.Character or target
+		local player = target:IsA("Player") and target or nil
+		local char = player and player.Character or target
 		if not char or not char:IsA("Model") or not char:IsDescendantOf(workspace) then return nil end
 		if char == LocalPlayer.Character then return nil end
+		-- A respawn can leave the corpse alive for a moment; aim only at the
+		-- character the player is actually controlling right now.
+		if player and player.Character ~= char then return nil end
 		local humanoid = char:FindFirstChildOfClass("Humanoid")
 		if not humanoid or humanoid.Health <= 0 then return nil end
+		if humanoid:GetState() == Enum.HumanoidStateType.Dead then return nil end
 		return char, humanoid
 	end
 	local npcCandidates, npcSet = {}, {}
@@ -3772,6 +3668,10 @@ do
 		if not targetPlayer or not targetPart or not targetPart.Parent then return false end
 		local char, humanoid = validPlayer(targetPlayer)
 		if not char or char ~= targetChar or not targetPart:IsDescendantOf(char) then return false end
+		-- Corpse or respawned character: the lock must drop instead of pulling
+		-- the camera to a body that no longer exists.
+		if targetPlayer.Character ~= char then return false end
+		if not humanoid or humanoid.Health <= 0 then return false end
 		targetHumanoid = humanoid
 		return true
 	end
@@ -4715,42 +4615,7 @@ do
 			return o
 		end
 		local foot = -(root.Size.Y / 2) - (hum and hum.HipHeight or 2) + 0.15
-		if style == 4 then -- Sparkles
-			local at = add(newP("Attachment", { Position = Vector3.new(0, foot + 0.4, 0) }, root))
-			add(newP("ParticleEmitter", {
-				Rate = 40,
-				Lifetime = NumberRange.new(life * 0.6, life),
-				Speed = NumberRange.new(0.5, 2),
-				SpreadAngle = Vector2.new(180, 180),
-				Drag = 2,
-				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) }),
-				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }),
-				Color = ColorSequence.new(color),
-				LightEmission = 1,
-				LightInfluence = 0,
-				Rotation = NumberRange.new(0, 360),
-				RotSpeed = NumberRange.new(-90, 90),
-			}, at))
-		elseif style == 5 then -- Fire
-			local at = add(newP("Attachment", { Position = Vector3.new(0, foot + 0.3, 0) }, root))
-			add(newP("ParticleEmitter", {
-				Rate = 70,
-				Lifetime = NumberRange.new(life * 0.4, life * 0.7),
-				Speed = NumberRange.new(1, 3),
-				SpreadAngle = Vector2.new(25, 25),
-				Acceleration = Vector3.new(0, 6, 0),
-				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.1), NumberSequenceKeypoint.new(1, 0) }),
-				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
-				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 220, 90)),
-					ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 120, 30)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 30, 10)),
-				}),
-				LightEmission = 1,
-				LightInfluence = 0,
-				Rotation = NumberRange.new(0, 360),
-			}, at))
-		else -- Ribbon / Rainbow / Ground
+		do -- Ribbon / Rainbow / Ground
 			local a0, a1
 			if style == 3 then
 				a0 = add(newP("Attachment", { Position = Vector3.new(-0.7, foot, 0) }, root))
@@ -5344,7 +5209,7 @@ do
 				},
 				default = 1,
 				onChange = function(i)
-					Jump.Style = i
+					Jump.Style = i -- styles are read on every jump, so nothing to rebuild
 				end,
 			},
 		},
