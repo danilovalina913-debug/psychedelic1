@@ -2988,29 +2988,125 @@ end
 --------------------------------------------------------------------
 do
 	local targets, hue = {}, 0
+	local candidates, candidateSet = {}, {}
+	local lastPass, lastScan, lastNpcScan = 0, 0, 0
+	local MAX_HIGHLIGHT = 30
 	local originalLight = { Brightness=Lighting.Brightness, ClockTime=Lighting.ClockTime, GlobalShadows=Lighting.GlobalShadows,
 		Ambient=Lighting.Ambient, OutdoorAmbient=Lighting.OutdoorAmbient }
+	local bodyNames = { Head=true, Torso=true, ["Left Arm"]=true, ["Right Arm"]=true, ["Left Leg"]=true, ["Right Leg"]=true,
+		UpperTorso=true, LowerTorso=true, LeftUpperArm=true, LeftLowerArm=true, LeftHand=true, RightUpperArm=true,
+		RightLowerArm=true, RightHand=true, LeftUpperLeg=true, LeftLowerLeg=true, LeftFoot=true, RightUpperLeg=true,
+		RightLowerLeg=true, RightFoot=true }
+	local function collectParts(model)
+		local parts = {}
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") and not p:FindFirstAncestorOfClass("Accessory")
+				and math.max(p.Size.X, p.Size.Y, p.Size.Z) <= 10 and bodyNames[p.Name] then
+				table.insert(parts, p)
+			end
+		end
+		if #parts == 0 then
+			for _, p in ipairs(model:GetDescendants()) do
+				if p:IsA("BasePart") and not p:FindFirstAncestorOfClass("Accessory") and p.Name ~= "HumanoidRootPart"
+					and math.max(p.Size.X, p.Size.Y, p.Size.Z) <= 10 then
+					table.insert(parts, p)
+				end
+			end
+		end
+		return parts
+	end
 	local function clearMarks(model)
 		local item = targets[model]; if not item then return end
 		pcall(function() item.h:Destroy() end)
+		for _, box in pairs(item.boxes) do pcall(function() box:Destroy() end) end
+		-- restore the body we had made invisible for the box mode
+		for _, entry in pairs(item.hidden) do pcall(function() entry.part.LocalTransparencyModifier = entry.value end) end
 		targets[model] = nil
+	end
+	local function syncParts(model, item)
+		local wanted, parts = {}, collectParts(model)
+		for _, part in ipairs(parts) do
+			wanted[part] = true
+			if not item.boxes[part] then
+				local box = Instance.new("BoxHandleAdornment")
+				box.Name = "psy_chams_box"; box.Adornee = part; box.Size = part.Size
+				box.AlwaysOnTop = true; box.ZIndex = 10; box.Transparency = 0.6
+				box.Visible = false; box.Parent = part
+				item.boxes[part] = box
+			end
+			if not item.hidden[part] then
+				item.hidden[part] = { part = part, value = part.LocalTransparencyModifier }
+			end
+			local box = item.boxes[part]; box.Size = part.Size; box.Adornee = part
+		end
+		for part, box in pairs(item.boxes) do
+			if not wanted[part] or not part:IsDescendantOf(model) then
+				pcall(function() box:Destroy() end)
+				item.boxes[part], item.hidden[part] = nil, nil
+			end
+		end
+		item.parts = parts
+	end
+	local function newHighlight(model)
+		local high = Instance.new("Highlight")
+		high.Name = "psy_chams_highlight"; high.Adornee = model
+		high.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		high.FillTransparency = 0.6; high.OutlineTransparency = 0.15
+		high.Enabled = false; high.Parent = model
+		return high
 	end
 	local function mark(model)
 		local item = targets[model]
-		if not item then
-			local high = Instance.new("Highlight")
-			high.Name = "psy_chams_highlight"; high.Adornee = model
-			high.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-			high.FillTransparency = 0.6; high.OutlineTransparency = 0.15
-			high.Enabled = false; high.Parent = model
-			item = { h = high, hum = model:FindFirstChildOfClass("Humanoid") }
-			targets[model] = item
+		if item then
+			if not item.h or item.h.Parent ~= model or item.h.Adornee ~= model then
+				pcall(function() item.h:Destroy() end)
+				item.h = newHighlight(model)
+			end
+			item.hum = model:FindFirstChildOfClass("Humanoid")
+			return item
 		end
+		item = { h = newHighlight(model), hum = model:FindFirstChildOfClass("Humanoid"),
+			boxes = {}, hidden = {}, parts = {} }
+		targets[model] = item
+		syncParts(model, item)
 		return item
+	end
+	local function dropCandidate(model)
+		if not model then return end
+		if candidateSet[model] then
+			candidateSet[model] = nil
+			for i = #candidates, 1, -1 do
+				if candidates[i] == model then table.remove(candidates, i) end
+			end
+		end
+		clearMarks(model)
+	end
+	local function isCreature(model)
+		-- NPC only: any humanoid model that is not a player character and not
+		-- part of a player's plot build (Town has no NPCs of its own, so base
+		-- guards and dummies are the usual targets).
+		if not model or not model:IsA("Model") or model == LocalPlayer.Character then return false end
+		if Players:GetPlayerFromCharacter(model) then return false end
+		local myChar = LocalPlayer.Character
+		if myChar and model:IsDescendantOf(myChar) then return false end
+		if model:FindFirstAncestor("Private Building Areas") then return false end
+		if model:GetAttribute("PlotId") ~= nil then return false end
+		-- corpses keep their humanoid: "deadbody" models must never get chams
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.Health <= 0 then return false end
+		if hum:GetState() == Enum.HumanoidStateType.Dead then return false end
+		return true
+	end
+	local function addCandidate(model)
+		if not model or typeof(model) ~= "Instance" or not model:IsA("Model") then return end
+		if model == LocalPlayer.Character or candidateSet[model] then return end
+		candidateSet[model] = true
+		table.insert(candidates, model)
 	end
 	-- A respawn can leave the corpse in the world; the old model was highlighted,
 	-- which is why a dead body glowed while the living player did not.
 	local function hookPlayer(player)
+		if not player then return end
 		player.CharacterAdded:Connect(function(char)
 			task.defer(function()
 				for model in pairs(targets) do
@@ -3020,27 +3116,32 @@ do
 			end)
 		end)
 		player.CharacterRemoving:Connect(function(char)
-			task.defer(function() clearMarks(char); dropCandidate(char) end)
+			task.defer(function() dropCandidate(char) end)
 		end)
 		if player.Character then addCandidate(player.Character) end
 	end
-	for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then pcall(hookPlayer, p) end end
-	table.insert(conns, Players.PlayerAdded:Connect(function(p) pcall(hookPlayer, p) end))
-	table.insert(conns, Players.PlayerRemoving:Connect(function(p)
-		local char = p.Character
-		if char then task.defer(function() clearMarks(char); dropCandidate(char) end) end
-	end))
 	local function refreshList()
 		for i = #candidates, 1, -1 do
 			local model = candidates[i]
-			if not model:IsDescendantOf(workspace) then dropCandidate(model) end
+			if not model or not model:IsDescendantOf(workspace) then dropCandidate(model) end
 		end
-		for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer and p.Character then addCandidate(p.Character) end end
-		-- World NPC scan runs only while NPC chams are enabled, every other tick.
-		if ESP.NPCsEnabled then
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= LocalPlayer and p.Character then addCandidate(p.Character) end
+		end
+		-- World NPC scan runs only while NPC chams are enabled, and only once
+		-- every few seconds so the per-frame cost stays near zero.
+		if ESP.NPCsEnabled and os.clock() - lastNpcScan > 3 then
+			lastNpcScan = os.clock()
 			for _, d in ipairs(workspace:GetDescendants()) do
-				if d:IsA("Humanoid") and d.Parent and d.Parent:IsA("Model") then addCandidate(d.Parent) end
+				if d:IsA("Humanoid") then
+					local model = d.Parent
+					if model and model:IsA("Model") and isCreature(model) then addCandidate(model) end
+				end
 			end
+		end
+		for _, model in ipairs(candidates) do
+			local item = targets[model]
+			if item then pcall(syncParts, model, item) end
 		end
 	end
 	ESP.RefreshNPCs = function()
@@ -3051,41 +3152,120 @@ do
 		if not ESP.NPCsEnabled then
 			for i = #candidates, 1, -1 do
 				local model = candidates[i]
-				if not Players:GetPlayerFromCharacter(model) then dropCandidate(model) end
+				if model and not Players:GetPlayerFromCharacter(model) then dropCandidate(model) end
 			end
 		end
+		if ESP.PlayersEnabled or ESP.NPCsEnabled then task.defer(function() pcall(refreshList) end) end
 	end
-	local lastScan, lastList = 0, 0
+	for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then pcall(hookPlayer, p) end end
+	table.insert(conns, Players.PlayerAdded:Connect(function(p) pcall(hookPlayer, p) end))
+	table.insert(conns, Players.PlayerRemoving:Connect(function(p)
+		local char = p.Character
+		if char then task.defer(function() dropCandidate(char) end) end
+	end))
+	local function lightApply()
+		if ESP.Fullbright then
+			Lighting.Brightness = 3; Lighting.ClockTime = ESP.FixedTime and (ESP.Time or 12) or Lighting.ClockTime
+			Lighting.GlobalShadows = false; Lighting.Ambient = Color3.new(1,1,1); Lighting.OutdoorAmbient = Color3.new(1,1,1)
+		elseif ESP.FixedTime then
+			Lighting.Brightness = originalLight.Brightness; Lighting.GlobalShadows = originalLight.GlobalShadows
+			Lighting.Ambient = originalLight.Ambient; Lighting.OutdoorAmbient = originalLight.OutdoorAmbient
+			Lighting.ClockTime = ESP.Time or 12
+		elseif not ESP.FixedTime and not ESP.Fullbright then
+			Lighting.Brightness = originalLight.Brightness; Lighting.GlobalShadows = originalLight.GlobalShadows
+			Lighting.Ambient = originalLight.Ambient; Lighting.OutdoorAmbient = originalLight.OutdoorAmbient
+			Lighting.ClockTime = originalLight.ClockTime
+		end
+	end
+	local visRay = RaycastParams.new()
+	visRay.FilterType = Enum.RaycastFilterType.Exclude; visRay.RespectCanCollide = false; visRay.IgnoreWater = true
+	local function partVisible(item, part, camera)
+		local filter = { LocalPlayer.Character, camera }
+		local origin = camera.CFrame.Position
+		for _ = 1, 16 do
+			visRay.FilterDescendantsInstances = filter
+			local hit = workspace:Raycast(origin, part.Position - origin, visRay)
+			if not hit then return true end
+			if item.h.Parent and hit.Instance:IsDescendantOf(item.h.Parent) then return true end
+			local model = hit.Instance:FindFirstAncestorOfClass("Model")
+			if model and model:FindFirstChildOfClass("Humanoid") then
+				table.insert(filter, model)
+			elseif hit.Instance:FindFirstAncestorOfClass("Accessory") then
+				table.insert(filter, hit.Instance:FindFirstAncestorOfClass("Accessory"))
+			elseif hit.Instance.Transparency >= 0.95 or not hit.Instance.CanCollide then
+				table.insert(filter, hit.Instance)
+			else
+				return false
+			end
+		end
+		return false
+	end
+	local function colorFor(item, camera)
+		if ESP.ColorMode == "rainbow" then return Color3.fromHSV(hue, 1, 1) end
+		if ESP.ColorMode == "hp" then
+			if not item.hum or not item.hum.Parent then return ESP.Color end
+			local ratio = math.clamp(item.hum.Health / math.max(item.hum.MaxHealth, 1), 0, 1)
+			return Color3.fromHSV(ratio * 0.33, 1, 1)
+		end
+		if ESP.ColorMode == "visibility" then
+			for _, part in ipairs(item.parts) do
+				if part.Parent and partVisible(item, part, camera) then return Color3.fromRGB(0, 255, 0) end
+			end
+			return Color3.fromRGB(255, 0, 0)
+		end
+		return ESP.Color
+	end
 	table.insert(conns, RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()
-		if now - lastList > 2 then lastList = now; pcall(refreshList) end
-		if now - lastScan < 0.1 then return end
-		lastScan = now; hue = (hue + dt * 0.45) % 1
+		if now - lastScan > 1 then lastScan = now; pcall(refreshList) end
+		if now - lastPass < 0.1 then return end
+		lastPass = now; hue = (hue + dt * 0.45) % 1
 		local cam = workspace.CurrentCamera
+		if not cam then return end
+		local myChar = LocalPlayer.Character
+		local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar.PrimaryPart)
+		local origin = myRoot and myRoot.Position or cam.CFrame.Position
 		local ranked = {}
-		for _, model in ipairs(candidates) do
+		for i = #candidates, 1, -1 do
+			local model = candidates[i]
 			local hum = model:FindFirstChildOfClass("Humanoid")
-			if not model:IsDescendantOf(workspace) then dropCandidate(model)
-			elseif not hum or hum.Health <= 0 then dropCandidate(model); clearMarks(model)
-			elseif cam and ((Players:GetPlayerFromCharacter(model) and ESP.PlayersEnabled)
-				or (not Players:GetPlayerFromCharacter(model) and ESP.NPCsEnabled)) then
-				local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso") or model.PrimaryPart
+			if not model:IsDescendantOf(workspace) or not hum or hum.Health <= 0 then
+				dropCandidate(model)
+			elseif (Players:GetPlayerFromCharacter(model) and ESP.PlayersEnabled)
+				or (not Players:GetPlayerFromCharacter(model) and ESP.NPCsEnabled) then
+				local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("UpperTorso")
+					or model:FindFirstChild("Torso") or model.PrimaryPart
 				if root and root:IsA("BasePart") then
-					local item = mark(model); item.hum = hum
-					table.insert(ranked, { item = item, dist = (root.Position - cam.CFrame.Position).Magnitude })
+					local item = mark(model)
+					item.hum = hum
+					table.insert(ranked, { item = item, dist = (root.Position - origin).Magnitude })
 				end
 			end
 		end
 		table.sort(ranked, function(a, b) return a.dist < b.dist end)
 		local shown = {}
-		for _, v in ipairs(ranked) do
+		for i, v in ipairs(ranked) do
 			local item = v.item
 			local c = colorFor(item, cam)
-			item.h.Enabled = true; item.h.FillColor = c; item.h.OutlineColor = c
+			-- nearest few get a smooth Highlight, the rest fall back to the
+			-- per-part boxes with the body hidden
+			local useHighlight = i <= MAX_HIGHLIGHT
+			item.h.Enabled = useHighlight; item.h.FillColor = c; item.h.OutlineColor = c
+			for _, box in pairs(item.boxes) do
+				box.Visible = not useHighlight; box.Color3 = c
+				if box.Adornee and box.Adornee.Parent then box.Size = box.Adornee.Size end
+			end
+			for _, entry in pairs(item.hidden) do
+				pcall(function() entry.part.LocalTransparencyModifier = useHighlight and entry.value or 1 end)
+			end
 			shown[item] = true
 		end
 		for _, item in pairs(targets) do
-			if not shown[item] then item.h.Enabled = false end
+			if not shown[item] then
+				item.h.Enabled = false
+				for _, box in pairs(item.boxes) do box.Visible = false end
+				for _, entry in pairs(item.hidden) do pcall(function() entry.part.LocalTransparencyModifier = entry.value end) end
+			end
 		end
 		lightApply()
 	end))
@@ -3094,7 +3274,9 @@ do
 	table.insert(cleanups, function()
 		ESP.RefreshNPCs = nil
 		for m in pairs(targets) do clearMarks(m) end
+		pcall(lightApply)
 	end)
+	pcall(refreshList)
 end
 --------------------------------------------------------------------
 -- AIM: fixed Hold + Mouse method, instant lock, target parts, prediction,
@@ -3633,45 +3815,95 @@ do
 	bind(workspace.DescendantRemoving, function(d)
 		if d:IsA("Humanoid") and d.Parent and npcSet[d.Parent] then npcSet[d.Parent] = nil end
 	end)
-	local function screenDistance(point, center)
-		local dx, dy = point.X - center.X, point.Y - center.Y
-		return math.sqrt(dx * dx + dy * dy)
+	-- A NaN part position (some Town NPCs) used to be inserted into the
+	-- camera math and the whole view flew away. Everything goes through here.
+	local function finiteVector(v)
+		if not v then return false end
+		if v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z then return false end
+		return true
+	end
+	-- CFrame.lookAt throws (and the render step then disables the whole aim)
+	-- when the look direction is parallel to the default up vector, i.e. the
+	-- enemy is straight above / below. That is the "flies away" case.
+	local function lookAtSafe(from, to)
+		local delta = to - from
+		if not finiteVector(delta) or delta.Magnitude < 0.05 then return nil end
+		local unit = delta.Unit
+		local up = Vector3.new(0, 1, 0)
+		if math.abs(unit.Y) > 0.995 then
+			up = Vector3.new(0, 0, unit.Y > 0 and -1 or 1)
+		end
+		local ok, cf = pcall(CFrame.lookAt, from, to, up)
+		if ok and cf then return cf end
+		return nil
+	end
+	local function preferredPart(char, partName)
+		local part = char:FindFirstChild(partName)
+		if part and part:IsA("BasePart") and part.Parent and finiteVector(part.Position) then return part end
+		return nil
 	end
 	local function findTarget(camera, center, ignoreWalls)
 		local bestTarget, bestChar, bestHumanoid, bestPart = nil, nil, nil, nil
-		local bestDistance = Aim.FOV
+		local bestDistance = math.huge
 		local mode = Aim.TargetPart
-		local candidates = Players:GetPlayers()
-		for _, model in ipairs(npcCandidates) do if npcSet[model] then table.insert(candidates, model) end end
-		for _, candidate in ipairs(candidates) do
+		-- auto-aim measures from the screen centre (the camera pulls there),
+		-- manual aim measures from the real cursor.
+		local mouse = Aim.AutoAim and center or UIS:GetMouseLocation()
+		local limit = Aim.FOV
+		local pool = {}
+		for _, model in ipairs(Players:GetPlayers()) do table.insert(pool, model) end
+		for _, model in ipairs(npcCandidates) do
+			if npcSet[model] and model:IsDescendantOf(workspace) then table.insert(pool, model) end
+		end
+		for _, candidate in ipairs(pool) do
 			local char, humanoid = validPlayer(candidate)
 			if char then
 				for _, name in ipairs(PARTS[mode] or PARTS.Head) do
-					local part = char:FindFirstChild(name)
-					if part and part:IsA("BasePart") then
-						local point, onScreen = camera:WorldToViewportPoint(part.Position)
-						if onScreen then
-							local distance = screenDistance(point, center)
-							if distance < bestDistance and (ignoreWalls or not Aim.VisibleOnly or isVisible(camera, part, char)) then
-								bestTarget, bestChar, bestHumanoid, bestPart = candidate, char, humanoid, part
-								bestDistance = distance
+					local part = preferredPart(char, name)
+					if part then
+						local sp, onScreen = camera:WorldToViewportPoint(part.Position)
+						if onScreen and finiteVector(sp) then
+							-- same rule as the small script: the closest target to the cursor
+							local distance = (Vector2.new(sp.X, sp.Y) - mouse).Magnitude
+							if distance < limit and distance < bestDistance then
+								if ignoreWalls or not Aim.VisibleOnly or isVisible(camera, part, char) then
+									bestTarget, bestChar, bestHumanoid, bestPart = candidate, char, humanoid, part
+									bestDistance = distance
+								end
 							end
 						end
-						if mode ~= "Nearest" then break end
 					end
+					if mode ~= "Nearest" then break end
 				end
 			end
 		end
 		return bestTarget, bestChar, bestHumanoid, bestPart
 	end
+	-- The lock is kept as long as the target is alive, in range and in front
+	-- of the camera; re-picking a target every frame is what made the camera
+	-- shake between two enemies.
 	local function stillValid()
-		if not targetPlayer or not targetPart or not targetPart.Parent then return false end
+		if not targetPlayer or not targetChar or not targetPart then return false end
 		local char, humanoid = validPlayer(targetPlayer)
-		if not char or char ~= targetChar or not targetPart:IsDescendantOf(char) then return false end
-		-- Corpse or respawned character: the lock must drop instead of pulling
-		-- the camera to a body that no longer exists.
-		if targetPlayer.Character ~= char then return false end
+		if not char or char ~= targetChar then return false end
+		if not targetPart.Parent or not targetPart:IsDescendantOf(char) then return false end
 		if not humanoid or humanoid.Health <= 0 then return false end
+		if not finiteVector(targetPart.Position) then return false end
+		local camera = workspace.CurrentCamera
+		if camera then
+			local sp, onScreen = camera:WorldToViewportPoint(targetPart.Position)
+			if not onScreen or not finiteVector(sp) then return false end
+			-- measured from the screen centre (where the camera pulls the
+			-- target), not from the cursor, so the lock does not drop while
+			-- the camera is still turning towards it.
+			local vp = camera.ViewportSize
+			local sp2 = Vector2.new(sp.X, sp.Y)
+			local limit = math.max(Aim.FOV * 2.5, 160)
+			if (sp2 - Vector2.new(vp.X * 0.5, vp.Y * 0.5)).Magnitude > limit
+				and (sp2 - UIS:GetMouseLocation()).Magnitude > limit then
+				return false
+			end
+		end
 		targetHumanoid = humanoid
 		return true
 	end
@@ -3823,29 +4055,39 @@ do
 				end
 				local position = targetPart.Position
 				local prediction = Aim.Prediction / 1000
-				if prediction > 0 then position += targetPart.AssemblyLinearVelocity * prediction end
-				-- Aim Speed: 100% = instant snap, lower = eased approach
-				-- (higher % locks/tracks the target faster).
-				local speed = (Aim.Speed or 100) / 100
-				local a = (speed >= 0.999) and 1 or (1 - math.exp(-dt * (3 + 70 * speed)))
-				-- Auto-aim rotates the camera directly (CFrame) so it works on
-				-- mobile / without a held keybind; plain bind-hold keeps the
-				-- Mouse (mousemoverel) method that already worked.
-				if Aim.AutoAim or Aim.Method == "Camera" then
-					local camPos = camera.CFrame.Position
-					if (position - camPos).Magnitude > 0.1 then
-						camera.CFrame = camera.CFrame:Lerp(CFrame.lookAt(camPos, position), a)
+				if prediction > 0 and finiteVector(targetPart.AssemblyLinearVelocity) then
+					position += targetPart.AssemblyLinearVelocity * prediction
+				end
+				if not finiteVector(position) then
+					-- never feed a NaN into the camera, that is what made the view fly
+					clearTarget()
+				else
+					-- Aim Speed: 100% = instant snap, lower = eased approach
+					-- (higher % locks/tracks the target faster).
+					local speed = (Aim.Speed or 100) / 100
+					local a = (speed >= 0.999) and 1 or (1 - math.exp(-dt * (3 + 70 * speed)))
+					-- Auto-aim rotates the camera directly (CFrame) so it works on
+					-- mobile / without a held keybind; plain bind-hold keeps the
+					-- Mouse (mousemoverel) method that already worked.
+					if Aim.AutoAim or Aim.Method == "Camera" then
+						local target = lookAtSafe(camera.CFrame.Position, position)
+						if target then
+							camera.CFrame = camera.CFrame:Lerp(target, a)
+						end
+					elseif moveMouse then
+						local point, onScreen = camera:WorldToViewportPoint(position)
+						if onScreen and finiteVector(point) then
+							local dx, dy = point.X - center.X, point.Y - center.Y
+							if dx == dx and dy == dy then
+								moveMouse(dx * a, dy * a)
+							end
+						end
+					elseif not mouseSupportWarned then
+						mouseSupportWarned = true
+						warn("[Psychedelic Aim] mousemoverel is required for Mouse method")
+						notify("Aim: this executor does not support mousemoverel")
+						if targetPlayer then clearTarget() end
 					end
-				elseif moveMouse then
-					local point, onScreen = camera:WorldToViewportPoint(position)
-					if onScreen then
-						moveMouse((point.X - center.X) * a, (point.Y - center.Y) * a)
-					end
-				elseif not mouseSupportWarned then
-					mouseSupportWarned = true
-					warn("[Psychedelic Aim] mousemoverel is required for Mouse method")
-					notify("Aim: this executor does not support mousemoverel")
-					if targetPlayer then clearTarget() end
 				end
 			end
 		elseif targetPlayer then
